@@ -6,7 +6,9 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Local-success?style=flat-square)](#privacy--security-guarantee)
 
-> An ultra-lightweight, native digital wellbeing and active screen time monitor for Windows. Runs in an isolated Windhawk tool process (`windhawk.exe`) with zero telemetry, minimal memory usage, and no external runtime dependencies.
+> A sleek, native digital wellbeing and active screen time dashboard for Windows. Click the tray icon to open a Direct2D Windows 11 Fluent flyout with a daily goal progress ring, 7-day trend chart, PC unlock counter, and real-time per-app usage with real app icons.
+
+![TimeTrack Dark and Light Fluent Dashboard](preview.png)
 
 ---
 
@@ -26,49 +28,43 @@
 
 ## Overview
 
-Modern operating systems often obscure productivity data behind cloud sync services or cumbersome background suites. **TimeTrack** takes a minimalist, systems-first approach:
+Modern operating systems often obscure productivity data behind cloud sync services or heavy background suites. **TimeTrack** takes a native, systems-first approach:
 
-- Runs inside a dedicated `windhawk.exe` tool mod process without injecting into `explorer.exe` or other system processes.
-- Operates strictly on your local machine with zero network activity.
-- Generates transparent, human-readable JSON logs for personal analytics or integration with external dashboards.
+- Runs inside a dedicated `windhawk.exe` tool mod process without injecting into `explorer.exe` or other applications.
+- Renders its interactive Fluent dashboard purely via Direct2D, DirectWrite, WIC, and DWM with zero Electron/WebView overhead.
+- Operates strictly on your local machine with zero network activity and per-user isolated JSON logs.
 
 ---
 
 ## Key Features
 
-### High-Precision Foreground Tracking
-Tracks the currently focused window using Win32 APIs. Session duration and focus switch counts are recorded per executable (e.g., `chrome.exe`, `Code.exe`) with case-insensitive deduplication.
+### Interactive Fluent Flyout Dashboard (Left-Click Tray Icon)
+- **Daily Screen Time & Goal Ring:** Live ticking screen time display, radial progress arc against your configurable daily goal, PC unlock counter, and automatic comparison against yesterday.
+- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed goal/average line and hover inspection for exact daily totals.
+- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `Google Chrome`, `Discord`, `File Explorer`) paired with proportional share bars, percentages, and focus switch counts.
+- **Quick Controls:** Pause/resume tracking, open your data folder, inline two-step daily reset, and mouse-wheel scroll through all tracked apps.
+- **Adaptive Dark & Light Themes:** Automatically matches Windows 10/11 Dark or Light mode (or overrides via settings).
 
-### Smart Inactivity, Sleep & Lock Detection
-- **Input Inactivity:** Automatically pauses duration accumulation when no mouse or keyboard events are registered within the user-defined threshold (default: 120 seconds).
-- **Session Locking (`Win + L`) & Power Events:** Monitors `WM_WTSSESSION_CHANGE`, `WM_POWERBROADCAST`, and `OpenInputDesktop` so locked hours and system sleep intervals are excluded and stats are flushed before suspend.
+### Smart Inactivity, Lock & Shell Filtering
+- **Input Inactivity:** Pauses duration accumulation when no mouse or keyboard events occur within the configured threshold (default: 120 seconds).
+- **Session Locking (`Win + L`) & Power Events:** Monitors `WM_WTSSESSION_CHANGE`, `WM_POWERBROADCAST`, `WM_ENDSESSION`, and `OpenInputDesktop` so locked hours and sleep intervals are excluded and stats flush on lock, sleep, and sign-out/shutdown.
+- **Modern App & Noise Filtering:** Resolves UWP apps hosted inside `ApplicationFrameHost.exe` and ignores empty desktop/taskbar surfaces (`Progman`, `WorkerW`, `Shell_TrayWnd`) so `File Explorer` stats stay accurate.
 
-### Modern Application Resolution (UWP)
-Inspects Windows 10/11 Universal Windows Platform (UWP) host containers (`ApplicationFrameHost.exe`) to resolve underlying application binaries (such as `SystemSettings.exe` or `CalculatorApp.exe`) rather than generic container names.
-
-### Native System Tray Integration
-- **Custom Vector-Rendered Icon:** Crisp DPI-aware clock badge rendered cleanly in memory with zero external `.ico` dependencies.
-- **Real-Time Tooltip:** Hover over the tray icon to view current daily screen time, active application, and idle state.
-- **Context Menu:** Right-click to inspect today's top 5 most used applications, open the storage folder in File Explorer, or reset daily statistics via a confirmation submenu.
-- **Explorer Restart Resilience:** Listens for `TaskbarCreated` broadcasts to automatically restore the tray icon if Windows Explorer restarts.
-
-### Automatic Daily Rollover & Atomic Persistence
-- Automatically detects midnight day transitions and archives the previous day's metrics to `history/YYYY-MM-DD.json`.
-- Persists updated metrics to disk via atomic file replacement (`.tmp` to `.json` rename), protecting against data corruption during abrupt shutdowns.
+### Per-User Atomic Local Storage & Midnight Rollover
+- Stores daily stats per Windows user (`<ModStoragePath>\<UserSID>\timetrack_today.json`) with a protected DACL restricting access to the active user, SYSTEM, and Administrators.
+- Archives completed days into `history\YYYY-MM-DD.json` at midnight and writes atomically via `.tmp` replacement.
 
 ---
 
 ## Performance & Architecture
 
-Unlike standalone tracking utilities built on Electron, Python, or the JVM, TimeTrack executes as a lightweight native C++ tool mod inside an isolated `windhawk.exe` process.
-
-| Metric | TimeTrack (C++ Windhawk Tool Mod) | Typical Standalone Tracker |
+| Metric | TimeTrack (Native Direct2D Tool Mod) | Typical Standalone Tracker |
 | :--- | :--- | :--- |
-| **RAM Consumption** | **< 4 MB** | 80 MB - 250 MB+ |
+| **RAM Consumption** | **< 6 MB** (D2D target freed on hide) | 80 MB - 250 MB+ |
 | **CPU Utilization** | **~0.0%** (1s tick interval) | 0.5% - 2.0% |
 | **Network Requests** | **0 (Strictly Offline)** | Cloud analytics / telemetry |
-| **Startup Overhead** | Native Windhawk tool process | Process bootstrap & window render |
-| **Dependencies** | None (pure Win32 SDK) | Web runtimes / framework DLLs |
+| **Startup Overhead** | Native Windhawk tool process | Process bootstrap & WebView render |
+| **Dependencies** | None (pure Win32 / Direct2D SDK) | Web runtimes / framework DLLs |
 
 ---
 
@@ -83,18 +79,18 @@ Unlike standalone tracking utilities built on Electron, Python, or the JVM, Time
 5. Set the mod ID to `timetrack`.
 6. Replace the boilerplate code with the complete contents of [`timetrack.wh.cpp`](./timetrack.wh.cpp).
 7. Click **Compile and run**.
-8. The TimeTrack indicator will appear in your system tray immediately.
+8. Left-click the TimeTrack tray icon to open the dashboard, or right-click for quick actions.
 
 ---
 
 ## Configuration Reference
 
-Settings can be adjusted on the fly through the **Settings** tab in Windhawk. Changes are applied live without restarting tracking.
-
 | Setting Name | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **Inactivity timeout (seconds)** | `idleThresholdSeconds` | Integer | `120` | Duration in seconds of input inactivity required before screen time tracking pauses (5 to 86400). |
 | **Auto-save interval (seconds)** | `saveIntervalSeconds` | Integer | `30` | Frequency in seconds at which updated tracking metrics are flushed to local storage (5 to 3600). |
+| **Daily screen time goal (minutes)** | `dailyGoalMinutes` | Integer | `240` | Target daily screen time in minutes shown in the progress ring and 7-day chart (0 to disable, up to 1440). |
+| **Dashboard theme** | `themeMode` | Option | `auto` | Color theme for the flyout (`auto`, `dark`, or `light`). |
 | **Show system tray icon** | `showTrayIcon` | Boolean | `true` | Toggles the visibility of the TimeTrack icon in the taskbar notification area. |
 
 ---
@@ -116,29 +112,30 @@ All metrics are stored per Windows user inside Windhawk's dedicated mod storage 
 
 ```json
 {
-  "date": "2026-10-23",
-  "totalScreenTimeSeconds": 14520,
-  "totalScreenTimeFormatted": "4h 2m 0s",
-  "lastUpdated": "2026-10-23 16:30:00",
+  "date": "2026-12-22",
+  "totalScreenTimeSeconds": 9522,
+  "totalScreenTimeFormatted": "2h 38m 42s",
+  "unlockCount": 14,
+  "lastUpdated": "2026-12-22 16:30:00",
   "appCount": 3,
   "apps": [
     {
-      "exe": "Code.exe",
-      "seconds": 8400,
-      "formatted": "2h 20m",
-      "focusCount": 42
-    },
-    {
       "exe": "chrome.exe",
-      "seconds": 5100,
-      "formatted": "1h 25m",
-      "focusCount": 65
+      "seconds": 3420,
+      "formatted": "57m",
+      "focusCount": 28
     },
     {
-      "exe": "WindowsTerminal.exe",
-      "seconds": 1020,
-      "formatted": "17m",
+      "exe": "Discord.exe",
+      "seconds": 2520,
+      "formatted": "42m",
       "focusCount": 19
+    },
+    {
+      "exe": "msedge.exe",
+      "seconds": 1560,
+      "formatted": "26m",
+      "focusCount": 14
     }
   ]
 }
@@ -149,7 +146,7 @@ All metrics are stored per Windows user inside Windhawk's dedicated mod storage 
 ## Privacy & Security Guarantee
 
 - **Zero Network Activity:** TimeTrack contains no networking libraries and issues no socket connections, HTTP requests, or external telemetry pings.
-- **Local Sovereignty:** All gathered metrics remain exclusively on your computer in standard JSON format.
+- **Per-User Isolation:** Data lives inside a SID-isolated directory with a protected DACL inside Windhawk's mod storage.
 - **Non-Invasive Process Inspection:** Window inspection utilizes restricted queries (`PROCESS_QUERY_LIMITED_INFORMATION`), reading only module filenames and top-level handles without memory scanning or keystroke recording.
 
 ---
@@ -177,7 +174,8 @@ Or invoke Clang directly for x64:
     -L 'C:\Program Files\Windhawk\Compiler\lib' `
     -L 'C:\Program Files\Windhawk\Engine\1.7.3\64' `
     -Wl,--export-all-symbols -lwindhawk `
-    -ladvapi32 -lgdi32 -lole32 -lshell32 -lshlwapi -luser32 -lwtsapi32
+    -ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 `
+    -lshell32 -lshlwapi -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32
 ```
 
 ---
