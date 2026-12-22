@@ -2289,16 +2289,28 @@ void RenderFlyout(HWND hwnd) {
     int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
     g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
 
-    ID2D1SolidColorBrush* cardBrush = nullptr;
-    ID2D1SolidColorBrush* borderBrush = nullptr;
-    ID2D1SolidColorBrush* trackBrush = nullptr;
-    ID2D1SolidColorBrush* hoverBrush = nullptr;
-    ID2D1SolidColorBrush* accentBrush = nullptr;
-    g_renderTarget->CreateSolidColorBrush(pal.card, &cardBrush);
-    g_renderTarget->CreateSolidColorBrush(pal.cardBorder, &borderBrush);
-    g_renderTarget->CreateSolidColorBrush(pal.trackBg, &trackBrush);
-    g_renderTarget->CreateSolidColorBrush(pal.hoverBg, &hoverBrush);
-    g_renderTarget->CreateSolidColorBrush(pal.accentPrimary, &accentBrush);
+    ID2D1SolidColorBrush* solid = nullptr;
+    if (FAILED(g_renderTarget->CreateSolidColorBrush(pal.card, &solid)) ||
+        !solid) {
+        return;
+    }
+    auto fillRR = [&](const D2D1_RECT_F& r, float rad, D2D1_COLOR_F col) {
+        solid->SetColor(col);
+        g_renderTarget->FillRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad},
+                                             solid);
+    };
+    auto drawRR = [&](const D2D1_RECT_F& r, float rad, D2D1_COLOR_F col,
+                      float w = 1.0f) {
+        solid->SetColor(col);
+        g_renderTarget->DrawRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad},
+                                             solid, w);
+    };
+    auto drawCard = [&](const D2D1_RECT_F& r, bool highlight) {
+        fillRR(r, kCardRadiusDip, pal.card);
+        drawRR(r, kCardRadiusDip,
+               highlight ? pal.cardBorderAccent : pal.cardBorder,
+               highlight ? 1.4f : 1.0f);
+    };
 
     g_renderTarget->BeginDraw();
     g_renderTarget->Clear(pal.canvas);
@@ -2315,11 +2327,14 @@ void RenderFlyout(HWND hwnd) {
             g_renderTarget->DrawBitmap(
                 logoBmp, logoRect, 1.0f,
                 D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-        } else if (accentBrush) {
-            D2D1_POINT_2F iconCenter{kOuterPadDip + 11.0f,
-                                     y + kHeaderHeightDip * 0.5f};
-            g_renderTarget->DrawEllipse(D2D1_ELLIPSE{iconCenter, 8.0f, 8.0f},
-                                        accentBrush, 2.0f);
+        } else {
+            solid->SetColor(pal.accentPrimary);
+            g_renderTarget->DrawEllipse(
+                D2D1_ELLIPSE{
+                    D2D1_POINT_2F{kOuterPadDip + 11.0f,
+                                  y + kHeaderHeightDip * 0.5f},
+                    8.0f, 8.0f},
+                solid, 2.0f);
         }
 
         DrawTextBox(g_renderTarget, L"TimeTrack", g_fmtTitle,
@@ -2327,28 +2342,17 @@ void RenderFlyout(HWND hwnd) {
                                 y + kHeaderHeightDip},
                     pal.textPrimary);
 
-        // Status pill
         std::wstring statusLabel = g_isUserIdle ? L"Idle" : L"Tracking";
         D2D1_COLOR_F statusColor = g_isUserIdle ? pal.amber : pal.accentLime;
-
         D2D1_RECT_F pillRect{kOuterPadDip + 124.0f, y + 8.0f,
                              kOuterPadDip + 198.0f, y + kHeaderHeightDip - 8.0f};
-        if (trackBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{pillRect, 10.0f, 10.0f}, trackBrush);
-        }
-        ID2D1SolidColorBrush* dotBrush = nullptr;
-        if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(statusColor,
-                                                            &dotBrush)) &&
-            dotBrush) {
-            g_renderTarget->FillEllipse(
-                D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
-                                           (pillRect.top + pillRect.bottom) *
-                                               0.5f},
-                             3.0f, 3.0f},
-                dotBrush);
-            dotBrush->Release();
-        }
+        fillRR(pillRect, 10.0f, pal.trackBg);
+        solid->SetColor(statusColor);
+        g_renderTarget->FillEllipse(
+            D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
+                                       (pillRect.top + pillRect.bottom) * 0.5f},
+                         3.0f, 3.0f},
+            solid);
         DrawTextBox(g_renderTarget, statusLabel, g_fmtSmall,
                     D2D1_RECT_F{pillRect.left + 18.0f, pillRect.top,
                                 pillRect.right - 6.0f, pillRect.bottom},
@@ -2362,30 +2366,85 @@ void RenderFlyout(HWND hwnd) {
 
     y += kHeaderHeightDip + kCardGapDip;
 
-    // 2. Hero Card (Ring + Today Total + Unlocks + vs Yesterday)
+    // 2. First-Run Top Overlay Guide (shown once on top below header)
+    if (g_onboardingStep == 1 || g_onboardingStep == 2) {
+        D2D1_RECT_F guideCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
+                              y + kOnboardingCardHeightDip};
+        D2D1_COLOR_F overlayBg =
+            pal.isDark ? Rgba(0x13, 0x1A, 0x16) : Rgba(0xEC, 0xF3, 0xEE);
+        fillRR(guideCard, kCardRadiusDip, overlayBg);
+        drawRR(guideCard, kCardRadiusDip, pal.cardBorderAccent, 1.3f);
+
+        bool isStepOne = (g_onboardingStep == 1);
+        const WCHAR* stepTitle =
+            isStepOne ? L"QUICK GUIDE  1/2" : L"QUICK GUIDE  2/2";
+        const WCHAR* stepBody =
+            isStepOne
+                ? L"Scroll or drag apps to view all. Hover rows for opens."
+                : L"Hover bars for daily totals. Right-click icon to reset.";
+
+        float btnW = 54.0f;
+        float btnRight = guideCard.right - 12.0f;
+        g_guideNextBtnRect =
+            D2D1_RECT_F{btnRight - btnW, guideCard.top + 14.0f, btnRight,
+                        guideCard.bottom - 14.0f};
+        g_guideSkipBtnRect =
+            isStepOne
+                ? D2D1_RECT_F{btnRight - btnW - 42.0f, guideCard.top + 14.0f,
+                              btnRight - btnW - 6.0f, guideCard.bottom - 14.0f}
+                : D2D1_RECT_F{};
+
+        float bodyRight =
+            isStepOne ? (g_guideSkipBtnRect.left - 8.0f)
+                      : (g_guideNextBtnRect.left - 8.0f);
+        DrawTextBox(g_renderTarget, stepTitle, g_fmtSection,
+                    D2D1_RECT_F{guideCard.left + kCardPadDip,
+                                guideCard.top + 8.0f, bodyRight,
+                                guideCard.top + 22.0f},
+                    pal.accentMint);
+        DrawTextBox(g_renderTarget, stepBody,
+                    g_fmtGuideBody ? g_fmtGuideBody : g_fmtSmall,
+                    D2D1_RECT_F{guideCard.left + kCardPadDip,
+                                guideCard.top + 23.0f, bodyRight,
+                                guideCard.bottom - 6.0f},
+                    pal.textSecondary);
+
+        if (isStepOne) {
+            if (g_hoverGuideSkipBtn) {
+                fillRR(g_guideSkipBtnRect, 6.0f, pal.trackBg);
+            }
+            DrawTextBox(g_renderTarget, L"Skip", g_fmtCenterSmall,
+                        g_guideSkipBtnRect,
+                        g_hoverGuideSkipBtn ? pal.textPrimary : pal.textMuted);
+        }
+
+        D2D1_COLOR_F pillBg =
+            g_hoverGuideNextBtn ? pal.accentLime : pal.accentForest;
+        D2D1_COLOR_F pillFg =
+            g_hoverGuideNextBtn ? Rgba(0x0D, 0x10, 0x0E)
+                                : Rgba(0xF2, 0xF5, 0xF3);
+        fillRR(g_guideNextBtnRect, 7.0f, pillBg);
+        DrawTextBox(g_renderTarget, isStepOne ? L"Next" : L"Got it",
+                    g_fmtCenterSmall, g_guideNextBtnRect, pillFg);
+
+        y += kOnboardingCardHeightDip + kCardGapDip;
+    } else {
+        g_guideNextBtnRect = D2D1_RECT_F{};
+        g_guideSkipBtnRect = D2D1_RECT_F{};
+    }
+
+    // 3. Hero Card (Focus/Goal Ring + Today Total + Unlocks + vs Yesterday)
     {
         D2D1_RECT_F heroCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
                              y + kHeroCardHeightDip};
-        if (cardBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{heroCard, kCardRadiusDip, kCardRadiusDip},
-                cardBrush);
-        }
-        if (borderBrush) {
-            g_renderTarget->DrawRoundedRectangle(
-                D2D1_ROUNDED_RECT{heroCard, kCardRadiusDip, kCardRadiusDip},
-                borderBrush, 1.0f);
-        }
+        drawCard(heroCard, false);
 
-        // Radial Progress Ring
         const float ringRadius = 34.0f;
         D2D1_POINT_2F ringCenter{heroCard.left + kCardPadDip + 40.0f,
                                  heroCard.top + kHeroCardHeightDip * 0.5f};
-        if (trackBrush) {
-            g_renderTarget->DrawEllipse(
-                D2D1_ELLIPSE{ringCenter, ringRadius, ringRadius}, trackBrush,
-                7.0f);
-        }
+        solid->SetColor(pal.trackBg);
+        g_renderTarget->DrawEllipse(
+            D2D1_ELLIPSE{ringCenter, ringRadius, ringRadius}, solid, 7.0f);
 
         uint32_t totalSec = g_dailyStats.totalScreenTimeSeconds;
         uint32_t goalSec =
@@ -2559,31 +2618,11 @@ void RenderFlyout(HWND hwnd) {
 
     y += kHeroCardHeightDip + kCardGapDip;
 
-    // 3. Last 7 Days Bar Chart Card
+    // 4. Last 7 Days Bar Chart Card
     {
         D2D1_RECT_F chartCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
                               y + kChartCardHeightDip};
-        if (cardBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{chartCard, kCardRadiusDip, kCardRadiusDip},
-                cardBrush);
-        }
-        if (g_onboardingStep == 2) {
-            ID2D1SolidColorBrush* hiBrush = nullptr;
-            if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                    pal.cardBorderAccent, &hiBrush)) &&
-                hiBrush) {
-                g_renderTarget->DrawRoundedRectangle(
-                    D2D1_ROUNDED_RECT{chartCard, kCardRadiusDip,
-                                      kCardRadiusDip},
-                    hiBrush, 1.4f);
-                hiBrush->Release();
-            }
-        } else if (borderBrush) {
-            g_renderTarget->DrawRoundedRectangle(
-                D2D1_ROUNDED_RECT{chartCard, kCardRadiusDip, kCardRadiusDip},
-                borderBrush, 1.0f);
-        }
+        drawCard(chartCard, g_onboardingStep == 2);
 
         std::array<DaySummary, 7> week;
         for (size_t i = 0; i < 6; ++i) {
@@ -2647,13 +2686,10 @@ void RenderFlyout(HWND hwnd) {
                 D2D1_RECT_F{barLeft - 4.0f, plotTop, barRight + 4.0f,
                             chartCard.bottom - 6.0f};
 
-            if (g_hoveredBarIndex == static_cast<int>(i) && hoverBrush) {
-                g_renderTarget->FillRoundedRectangle(
-                    D2D1_ROUNDED_RECT{
-                        D2D1_RECT_F{barLeft - 3.0f, plotTop,
-                                    barRight + 3.0f, plotBottom + 2.0f},
-                        5.0f, 5.0f},
-                    hoverBrush);
+            if (g_hoveredBarIndex == static_cast<int>(i)) {
+                fillRR(D2D1_RECT_F{barLeft - 3.0f, plotTop, barRight + 3.0f,
+                                   plotBottom + 2.0f},
+                       5.0f, pal.hoverBg);
             }
         }
 
@@ -2667,16 +2703,12 @@ void RenderFlyout(HWND hwnd) {
             D2D1_STROKE_STYLE_PROPERTIES dsp{};
             dsp.dashStyle = D2D1_DASH_STYLE_DASH;
             g_d2dFactory->CreateStrokeStyle(&dsp, nullptr, 0, &dashed);
-            ID2D1SolidColorBrush* refBrush = nullptr;
-            if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(pal.textMuted,
-                                                                &refBrush)) &&
-                refBrush) {
-                refBrush->SetOpacity(0.45f);
-                g_renderTarget->DrawLine(D2D1_POINT_2F{plotLeft, refY},
-                                         D2D1_POINT_2F{plotRight, refY},
-                                         refBrush, 1.0f, dashed);
-                refBrush->Release();
-            }
+            D2D1_COLOR_F refCol = pal.textMuted;
+            refCol.a = 0.45f;
+            solid->SetColor(refCol);
+            g_renderTarget->DrawLine(D2D1_POINT_2F{plotLeft, refY},
+                                     D2D1_POINT_2F{plotRight, refY}, solid,
+                                     1.0f, dashed);
             if (dashed) {
                 dashed->Release();
             }
@@ -2723,14 +2755,7 @@ void RenderFlyout(HWND hwnd) {
                 }
             }
             if (!useTodayGrad) {
-                ID2D1SolidColorBrush* barBrush = nullptr;
-                if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                        barColor, &barBrush)) &&
-                    barBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{barRect, 4.0f, 4.0f}, barBrush);
-                    barBrush->Release();
-                }
+                fillRR(barRect, 4.0f, barColor);
             }
 
             DrawTextBox(g_renderTarget, week[i].shortLabel, g_fmtCenterSmall,
@@ -2742,7 +2767,7 @@ void RenderFlyout(HWND hwnd) {
 
     y += kChartCardHeightDip + kCardGapDip;
 
-    // 4. Top Apps Today Card
+    // 5. Top Apps Today Card
     {
         int visibleRows = (std::min)(
             kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1},
@@ -2754,26 +2779,7 @@ void RenderFlyout(HWND hwnd) {
 
         D2D1_RECT_F appsCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
                              y + appsCardHeight};
-        if (cardBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{appsCard, kCardRadiusDip, kCardRadiusDip},
-                cardBrush);
-        }
-        if (g_onboardingStep == 1) {
-            ID2D1SolidColorBrush* hiBrush = nullptr;
-            if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                    pal.cardBorderAccent, &hiBrush)) &&
-                hiBrush) {
-                g_renderTarget->DrawRoundedRectangle(
-                    D2D1_ROUNDED_RECT{appsCard, kCardRadiusDip, kCardRadiusDip},
-                    hiBrush, 1.4f);
-                hiBrush->Release();
-            }
-        } else if (borderBrush) {
-            g_renderTarget->DrawRoundedRectangle(
-                D2D1_ROUNDED_RECT{appsCard, kCardRadiusDip, kCardRadiusDip},
-                borderBrush, 1.0f);
-        }
+        drawCard(appsCard, g_onboardingStep == 1);
 
         DrawTextBox(g_renderTarget, L"TOP APPS TODAY", g_fmtSection,
                     D2D1_RECT_F{appsCard.left + kCardPadDip,
@@ -2840,9 +2846,8 @@ void RenderFlyout(HWND hwnd) {
                                     rowRight + 4.0f,
                                     rowY + kAppRowHeightDip - 2.0f};
                 bool rowHovered = (g_hoveredAppRow == r);
-                if (rowHovered && hoverBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{rowRect, 8.0f, 8.0f}, hoverBrush);
+                if (rowHovered) {
+                    fillRR(rowRect, 8.0f, pal.hoverBg);
                 }
 
                 // App icon (24x24) or styled monogram tile
@@ -2854,16 +2859,9 @@ void RenderFlyout(HWND hwnd) {
                         iconBmp, iconRect, 1.0f,
                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
                 } else {
-                    ID2D1SolidColorBrush* tileBrush = nullptr;
                     D2D1_COLOR_F tileFill = rankColor;
                     tileFill.a = 0.22f;
-                    if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                            tileFill, &tileBrush)) &&
-                        tileBrush) {
-                        g_renderTarget->FillRoundedRectangle(
-                            D2D1_ROUNDED_RECT{iconRect, 6.0f, 6.0f}, tileBrush);
-                        tileBrush->Release();
-                    }
+                    fillRR(iconRect, 6.0f, tileFill);
                     std::wstring initial =
                         friendly.empty() ? L"?" : friendly.substr(0, 1);
                     initial[0] = static_cast<WCHAR>(std::towupper(initial[0]));
@@ -2930,10 +2928,7 @@ void RenderFlyout(HWND hwnd) {
                 // Progress bar
                 D2D1_RECT_F barBg{textLeft, rowY + 25.0f, textRight,
                                   rowY + 29.5f};
-                if (trackBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{barBg, 2.25f, 2.25f}, trackBrush);
-                }
+                fillRR(barBg, 2.25f, pal.trackBg);
 
                 float fillRatio =
                     static_cast<float>(app.activeSeconds) / maxAppSec;
@@ -2953,15 +2948,7 @@ void RenderFlyout(HWND hwnd) {
                         topGrad->Release();
                     }
                 } else {
-                    ID2D1SolidColorBrush* fillBrush = nullptr;
-                    if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                            rankColor, &fillBrush)) &&
-                        fillBrush) {
-                        g_renderTarget->FillRoundedRectangle(
-                            D2D1_ROUNDED_RECT{barFill, 2.25f, 2.25f},
-                            fillBrush);
-                        fillBrush->Release();
-                    }
+                    fillRR(barFill, 2.25f, rankColor);
                 }
 
                 rowY += kAppRowHeightDip + kAppRowGapDip;
@@ -2972,12 +2959,9 @@ void RenderFlyout(HWND hwnd) {
                 float trackBottom = appsCard.bottom - kCardPadDip - 4.0f;
                 float trackH = (std::max)(24.0f, trackBottom - trackTop);
                 float trackX = appsCard.right - 8.5f;
-                D2D1_RECT_F sbTrack{trackX, trackTop, trackX + 3.0f,
-                                    trackBottom};
-                if (trackBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{sbTrack, 1.5f, 1.5f}, trackBrush);
-                }
+                fillRR(D2D1_RECT_F{trackX, trackTop, trackX + 3.0f,
+                                   trackBottom},
+                       1.5f, pal.trackBg);
                 float fracVisible = static_cast<float>(kMaxVisibleAppRows) /
                                     static_cast<float>(totalApps);
                 float thumbH = (std::max)(18.0f, trackH * fracVisible);
@@ -2985,106 +2969,11 @@ void RenderFlyout(HWND hwnd) {
                 float fracPos = static_cast<float>(g_appScrollOffset) /
                                 static_cast<float>(maxScroll);
                 float thumbTop = trackTop + fracPos * (trackH - thumbH);
-                D2D1_RECT_F sbThumb{trackX, thumbTop, trackX + 3.0f,
-                                    thumbTop + thumbH};
-                D2D1_COLOR_F thumbCol =
-                    g_isDraggingApps ? pal.accentMint : pal.barMuted;
-                ID2D1SolidColorBrush* thumbBrush = nullptr;
-                if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                        thumbCol, &thumbBrush)) &&
-                    thumbBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{sbThumb, 1.5f, 1.5f}, thumbBrush);
-                    thumbBrush->Release();
-                }
+                fillRR(D2D1_RECT_F{trackX, thumbTop, trackX + 3.0f,
+                                   thumbTop + thumbH},
+                       1.5f, g_isDraggingApps ? pal.accentMint : pal.barMuted);
             }
         }
-
-        y += appsCardHeight + kCardGapDip;
-    }
-
-    // 5. Optional First-Run Minimal Interactive Guide (max 2 steps)
-    if (g_onboardingStep == 1 || g_onboardingStep == 2) {
-        D2D1_RECT_F guideCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
-                              y + kOnboardingCardHeightDip};
-        if (cardBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{guideCard, kCardRadiusDip, kCardRadiusDip},
-                cardBrush);
-        }
-        ID2D1SolidColorBrush* hiBrush = nullptr;
-        if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(
-                pal.cardBorderAccent, &hiBrush)) &&
-            hiBrush) {
-            g_renderTarget->DrawRoundedRectangle(
-                D2D1_ROUNDED_RECT{guideCard, kCardRadiusDip, kCardRadiusDip},
-                hiBrush, 1.2f);
-            hiBrush->Release();
-        }
-
-        bool isStepOne = (g_onboardingStep == 1);
-        const WCHAR* stepTitle =
-            isStepOne ? L"QUICK GUIDE  1/2" : L"QUICK GUIDE  2/2";
-        const WCHAR* stepBody =
-            isStepOne
-                ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Hover bars for daily totals. Right-click icon to reset.";
-
-        float btnW = 54.0f;
-        float btnRight = guideCard.right - 12.0f;
-        g_guideNextBtnRect =
-            D2D1_RECT_F{btnRight - btnW, guideCard.top + 14.0f, btnRight,
-                        guideCard.bottom - 14.0f};
-        g_guideSkipBtnRect =
-            isStepOne
-                ? D2D1_RECT_F{btnRight - btnW - 42.0f, guideCard.top + 14.0f,
-                              btnRight - btnW - 6.0f, guideCard.bottom - 14.0f}
-                : D2D1_RECT_F{};
-
-        float bodyRight =
-            isStepOne ? (g_guideSkipBtnRect.left - 8.0f)
-                      : (g_guideNextBtnRect.left - 8.0f);
-        DrawTextBox(g_renderTarget, stepTitle, g_fmtSection,
-                    D2D1_RECT_F{guideCard.left + kCardPadDip,
-                                guideCard.top + 8.0f, bodyRight,
-                                guideCard.top + 22.0f},
-                    pal.accentMint);
-        DrawTextBox(g_renderTarget, stepBody,
-                    g_fmtGuideBody ? g_fmtGuideBody : g_fmtSmall,
-                    D2D1_RECT_F{guideCard.left + kCardPadDip,
-                                guideCard.top + 23.0f, bodyRight,
-                                guideCard.bottom - 6.0f},
-                    pal.textSecondary);
-
-        if (isStepOne) {
-            if (g_hoverGuideSkipBtn && hoverBrush) {
-                g_renderTarget->FillRoundedRectangle(
-                    D2D1_ROUNDED_RECT{g_guideSkipBtnRect, 6.0f, 6.0f},
-                    hoverBrush);
-            }
-            DrawTextBox(g_renderTarget, L"Skip", g_fmtCenterSmall,
-                        g_guideSkipBtnRect,
-                        g_hoverGuideSkipBtn ? pal.textPrimary : pal.textMuted);
-        }
-
-        D2D1_COLOR_F pillBg =
-            g_hoverGuideNextBtn ? pal.accentLime : pal.accentForest;
-        D2D1_COLOR_F pillFg =
-            g_hoverGuideNextBtn ? Rgba(0x0D, 0x10, 0x0E)
-                                : Rgba(0xF2, 0xF5, 0xF3);
-        ID2D1SolidColorBrush* nextBrush = nullptr;
-        if (SUCCEEDED(g_renderTarget->CreateSolidColorBrush(pillBg,
-                                                            &nextBrush)) &&
-            nextBrush) {
-            g_renderTarget->FillRoundedRectangle(
-                D2D1_ROUNDED_RECT{g_guideNextBtnRect, 7.0f, 7.0f}, nextBrush);
-            nextBrush->Release();
-        }
-        DrawTextBox(g_renderTarget, isStepOne ? L"Next" : L"Got it",
-                    g_fmtCenterSmall, g_guideNextBtnRect, pillFg);
-    } else {
-        g_guideNextBtnRect = D2D1_RECT_F{};
-        g_guideSkipBtnRect = D2D1_RECT_F{};
     }
 
     HRESULT hrEnd = g_renderTarget->EndDraw();
@@ -3092,11 +2981,7 @@ void RenderFlyout(HWND hwnd) {
         ReleaseD2DTargetAndBitmaps();
     }
 
-    SafeRelease(cardBrush);
-    SafeRelease(borderBrush);
-    SafeRelease(trackBrush);
-    SafeRelease(hoverBrush);
-    SafeRelease(accentBrush);
+    SafeRelease(solid);
 }
 
 void PositionAndShowFlyout() {
