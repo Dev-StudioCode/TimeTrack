@@ -101,10 +101,10 @@ Settings can be adjusted on the fly through the **Settings** tab in Windhawk. Ch
 
 ## Data Storage & Schema
 
-All metrics are stored locally under your dedicated Windhawk storage path or `%LocalAppData%\TimeTrack\`.
+All metrics are stored per Windows user inside Windhawk's dedicated mod storage folder (`<ModStoragePath>\<UserSID>\`) with a protected DACL restricting access to the active user, SYSTEM, and Administrators.
 
 ```
-%LocalAppData%\TimeTrack\
+<WindhawkModStorage>\timetrack\<UserSID>\
 ├── timetrack_today.json       # Current active day's usage
 └── history\
     ├── 2026-10-20.json        # Archived historical records
@@ -177,7 +177,7 @@ Or invoke Clang directly for x64:
     -L 'C:\Program Files\Windhawk\Compiler\lib' `
     -L 'C:\Program Files\Windhawk\Engine\1.7.3\64' `
     -Wl,--export-all-symbols -lwindhawk `
-    -lgdi32 -lole32 -lpsapi -lshell32 -lshlwapi -luser32 -lwtsapi32
+    -ladvapi32 -lgdi32 -lole32 -lshell32 -lshlwapi -luser32 -lwtsapi32
 ```
 
 ---
