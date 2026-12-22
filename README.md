@@ -41,8 +41,8 @@ Modern operating systems often obscure productivity data behind cloud sync servi
 ### Taskbar-Pinned Flyout Dashboard (Left-Click Tray Icon)
 - **Daily Screen Time & Goal Ring:** Live ticking screen time display, radial progress arc against your configurable daily goal, PC unlock counter, and automatic comparison against yesterday.
 - **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed goal/average line and hover inspection for exact daily totals.
-- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `Google Chrome`, `Discord`, `File Explorer`) paired with tabular durations, proportional gradient bars, `<1%` indicators, and hover focus switch counts.
-- **Clean Taskbar Integration & Controls:** Automatically pins the custom TimeTrack taskbar icon on first run (`NIF_GUID`), opens your data folder from the header or tray menu, and supports mouse-wheel scrolling and two-step daily reset via right-click.
+- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with tabular durations, proportional gradient bars, `<1%` indicators, click-and-drag or mouse-wheel scrolling, and hover focus switch counts.
+- **Clean Taskbar Integration & Controls:** Automatically pins the custom TimeTrack taskbar icon on first run (`NIF_GUID`), shows a minimal two-step first-run quick guide, opens your data folder from the header or tray menu, and supports two-step daily reset via right-click.
 - **Adaptive Obsidian & Light Themes:** Automatically matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode, or overrides via settings.
 
 ### Smart Inactivity, Lock & Shell Filtering
@@ -89,7 +89,7 @@ Modern operating systems often obscure productivity data behind cloud sync servi
 | :--- | :--- | :--- | :--- | :--- |
 | **Inactivity timeout (seconds)** | `idleThresholdSeconds` | Integer | `120` | Duration in seconds of input inactivity required before screen time tracking pauses (5 to 86400). |
 | **Auto-save interval (seconds)** | `saveIntervalSeconds` | Integer | `30` | Frequency in seconds at which updated tracking metrics are flushed to local storage (5 to 3600). |
-| **Daily screen time goal (minutes)** | `dailyGoalMinutes` | Integer | `240` | Target daily screen time in minutes shown in the progress ring and 7-day chart (0 to disable, up to 1440). |
+| **Daily screen time goal (minutes)** | `dailyGoalMinutes` | Integer | `0` | Optional target daily screen time in minutes shown in the progress ring and 7-day chart (`0` disables goal limits and shows top-app focus split; up to 1440). |
 | **Dashboard theme** | `themeMode` | Option | `auto` | Color theme for the flyout (`auto`, `dark`, or `light`). |
 | **Show system tray icon** | `showTrayIcon` | Boolean | `true` | Toggles the visibility of the TimeTrack icon in the taskbar notification area. |
 
