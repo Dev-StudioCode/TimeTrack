@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Local-success?style=flat-square)](#privacy--security-guarantee)
 
-> A sleek, native digital wellbeing and active screen time dashboard for Windows. Pinned directly to your taskbar notification area, TimeTrack opens a Direct2D Obsidian and Jade flyout with a daily goal progress ring, 7-day trend chart, PC unlock counter, and real-time per-app usage with real app icons.
+> A native, clutter-free screen time dashboard crafted for clean Windows setups. Click the pinned TimeTrack icon on your taskbar to glide open an Obsidian dark or crisp light flyout showing where your day went, how today compares to yesterday, and which apps pull the most focus.
 
 ![TimeTrack Obsidian and Jade Horizon Dashboard](preview.png)
 
@@ -28,31 +28,27 @@
 
 ## Overview
 
-Modern operating systems often obscure productivity data behind cloud sync services or heavy background suites. **TimeTrack** takes a native, systems-first approach:
+TimeTrack is built for Windows users who love minimal, dark, translucent, and glass desktop setups and want instant awareness of their daily screen habits without heavy background software:
 
-- Runs inside a dedicated `windhawk.exe` tool mod process without injecting into `explorer.exe` or other applications.
-- Renders its interactive Obsidian and Jade dashboard purely via Direct2D, DirectWrite, WIC, and DWM with zero Electron/WebView overhead.
-- Operates strictly on your local machine with zero network activity and per-user isolated JSON logs.
+- **One-click taskbar dashboard:** Check your day's totals, unlocks, and 7-day trend right where you already work.
+- **Pairs with custom setups:** Automatically adapts to dark (`Obsidian & Jade`) or light (`Sage Pearl`) aesthetics with aligned tabular digits.
+- **Zero cloud, zero clutter:** Tracks exclusively offline inside an isolated Windhawk tool mod.
 
 ---
 
 ## Key Features
 
 ### Taskbar-Pinned Flyout Dashboard (Left-Click Tray Icon)
-- **Daily Screen Time & Goal Ring:** Live ticking screen time display, radial progress arc against your configurable daily goal, PC unlock counter, and automatic comparison against yesterday.
-- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed goal/average line and hover inspection for exact daily totals.
-- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with tabular durations, proportional gradient bars, `<1%` indicators, click-and-drag or mouse-wheel scrolling, and hover focus switch counts.
-- **Clean Taskbar Integration & Controls:** Automatically pins the custom TimeTrack taskbar icon on first run (`NIF_GUID`), shows a minimal two-step first-run quick guide, opens your data folder from the header or tray menu, and supports two-step daily reset via right-click.
-- **Adaptive Obsidian & Light Themes:** Automatically matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode, or overrides via settings.
+- **Daily Screen Time & Focus Split Ring:** Live ticking screen time display, segmented top-app focus ring (or optional daily goal limit ring), PC unlock counter, and yesterday comparison.
+- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed average/goal line and hover inspection for exact daily totals.
+- **Top Apps Breakdown with Real Icons:** Automatically resolves real app icons and readable product names (`WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with aligned durations, `<1%` tags, click-and-drag or mouse-wheel scrolling, and hover open counts.
+- **Interactive Top Quick Guide & Controls:** Plays a minimal two-step top overlay on first open, automatically pins your taskbar icon, opens your data folder with one click, and provides a safe two-step daily reset on right-click.
+- **Adaptive Obsidian & Light Themes:** Matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode automatically, or overrides via Settings.
 
-### Smart Inactivity, Lock & Shell Filtering
-- **Input Inactivity:** Pauses duration accumulation when no mouse or keyboard events occur within the configured threshold (default: 120 seconds).
-- **Session Locking (`Win + L`) & Power Events:** Monitors `WM_WTSSESSION_CHANGE`, `WM_POWERBROADCAST`, `WM_ENDSESSION`, and `OpenInputDesktop` so locked hours and sleep intervals are excluded and stats flush on lock, sleep, and sign-out/shutdown.
-- **Modern App & Noise Filtering:** Resolves UWP apps hosted inside `ApplicationFrameHost.exe`, filters transient Windows shell hosts (`ShellExperienceHost`, `SearchHost`, `RuntimeBroker`), skips generic OS fallback labels, and ignores empty desktop/taskbar surfaces (`Progman`, `WorkerW`, `Shell_TrayWnd`) so stats stay accurate.
-
-### Per-User Atomic Local Storage & Midnight Rollover
-- Stores daily stats per Windows user (`<ModStoragePath>\<UserSID>\timetrack_today.json`) with a protected DACL restricting access to the active user, SYSTEM, and Administrators.
-- Archives completed days into `history\YYYY-MM-DD.json` at midnight and writes atomically via `.tmp` replacement.
+### Smart Away & Noise Filtering
+- **Input Inactivity:** Pauses counting when no mouse or keyboard activity occurs within the configured threshold (default: 120 seconds).
+- **Session Locking (`Win + L`) & Sleep:** Excludes locked hours and sleep intervals, saving stats automatically on lock, sleep, or sign-out.
+- **Clean App Tracking:** Resolves UWP apps hosted inside `ApplicationFrameHost.exe` and ignores transient desktop, taskbar, and background shell overlays (`SearchHost`, `ShellExperienceHost`, `RuntimeBroker`) so stats stay accurate.
 
 ---
 
@@ -87,11 +83,11 @@ Modern operating systems often obscure productivity data behind cloud sync servi
 
 | Setting Name | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| **Inactivity timeout (seconds)** | `idleThresholdSeconds` | Integer | `120` | Duration in seconds of input inactivity required before screen time tracking pauses (5 to 86400). |
-| **Auto-save interval (seconds)** | `saveIntervalSeconds` | Integer | `30` | Frequency in seconds at which updated tracking metrics are flushed to local storage (5 to 3600). |
-| **Daily screen time goal (minutes)** | `dailyGoalMinutes` | Integer | `0` | Optional target daily screen time in minutes shown in the progress ring and 7-day chart (`0` disables goal limits and shows top-app focus split; up to 1440). |
-| **Dashboard theme** | `themeMode` | Option | `auto` | Color theme for the flyout (`auto`, `dark`, or `light`). |
-| **Show system tray icon** | `showTrayIcon` | Boolean | `true` | Toggles the visibility of the TimeTrack icon in the taskbar notification area. |
+| **Daily screen time goal (minutes)** | `dailyGoalMinutes` | Integer | `0` | Optional daily target in minutes (`0` keeps goals off and shows your top-app focus split; try `240` for 4 hours, up to 1440). |
+| **Dashboard appearance** | `themeMode` | Option | `auto` | Visual theme for the taskbar dashboard (`auto`, `dark`, or `light`). |
+| **Pause when away (seconds)** | `idleThresholdSeconds` | Integer | `120` | Seconds without mouse or keyboard activity before counting pauses (5 to 86400). |
+| **Show taskbar icon** | `showTrayIcon` | Boolean | `true` | Keep the TimeTrack icon visible on your Windows taskbar. |
+| **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 
 ---
 
