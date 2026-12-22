@@ -15,53 +15,53 @@
 /*
 # TimeTrack
 
-![TimeTrack Obsidian and Jade Horizon Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
+![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
 
-A sleek, native digital wellbeing and screen time dashboard for Windows. Pinned
-directly to your Windows taskbar notification area, TimeTrack opens a fast,
-Obsidian-styled Direct2D flyout showing your daily screen time goal ring,
-unlock count, 7-day trend chart, and per-app breakdown with real icons.
+A native, clutter-free screen time dashboard crafted for clean Windows
+setups. Click the pinned TimeTrack icon on your taskbar to glide open an
+Obsidian dark or crisp light flyout showing where your day went, how today
+compares to yesterday, and which apps pull the most focus.
 
-Runs in an isolated Windhawk tool process (`windhawk.exe`) without injecting
-into `explorer.exe` or other applications, with zero telemetry and strictly
-local per-user storage.
-
-### Features
-* **Taskbar-Pinned Flyout Dashboard (Left-Click Tray Icon):**
-  * **Daily Screen Time & Focus Split Ring:** Live timer, segmented top-app focus
-    split ring (or optional goal progress ring), PC unlock count, and comparison
-    against yesterday.
-  * **7-Day Activity Chart:** Visual bar chart comparing today against the past
-    6 days, with hover inspection for exact daily totals and a daily average or
-    goal reference line.
-  * **Top Apps Breakdown:** Automatically resolves real application icons and
-    friendly product names (such as `WhatsApp`, `Google Chrome`, `File Explorer`)
-    with proportional share bars, tabular durations, `<1%` indicators, click-and-
-    drag or mouse-wheel scrolling, and hover focus counts.
-  * **First-Run Quick Guide:** Minimal two-step inline walkthrough on initial open
-    introducing scroll/drag navigation and tray quick actions.
-  * **Adaptive Obsidian & Light Themes:** Matches Windows 10/11 Dark or Light mode
-    automatically (or overrides via settings) using Direct2D, DirectWrite, and
-    DWM rounded corners.
-* **Smart Inactivity, Lock & Shell Filtering:** Automatically pauses when idle,
-  locked (`Win + L`), or on a secure desktop, and filters transient Windows shell
-  overlays and empty desktop clicks so stats stay accurate.
-* **Per-User Local Storage:** Saves daily metrics per Windows account (isolated
-  by user SID with a protected DACL) inside Windhawk's mod storage folder, with
-  automatic midnight rollover into `history/YYYY-MM-DD.json`.
-* **Minimal Maintenance Menu (Right-Click Tray Icon):** Quick access to
-  `Open Data Folder` and two-step `Reset Today's Stats`.
+### Why You Will Love It
+* **Instant Taskbar Insights:** Pinned right on your taskbar for one-click
+  access to today's screen time, PC unlocks, and yesterday's pace.
+* **Built for Custom & Glass Themes:** Adapts automatically to Windows Dark
+  (`Obsidian & Jade`) or Light (`Sage Pearl`) so it pairs naturally with
+  translucent, glass, and minimalist taskbar setups.
+* **Focus Split Ring (Optional Daily Goals):** See your top-app concentration at
+  a glance without nag warnings, or set a custom daily goal anytime in
+  Settings to enable goal pacing alerts.
+* **7-Day Activity Trends:** Compare today against the past week and hover any
+  day bar for exact daily totals.
+* **Real App Icons & Smooth Navigation:** Groups real app icons and readable
+  names with aligned times, `<1%` tags, click-and-drag or mouse-wheel
+  scrolling, and hover focus open counts.
+* **Interactive First-Run Guide:** Two quick overlay tips on your very first
+  open show how to scroll apps and open data or reset stats with a right-click.
+* **Smart Away Detection:** Automatically pauses counting when you step away,
+  lock your PC (`Win + L`), or sleep, and filters out background overlays.
 
 ### Settings
-* **Inactivity timeout (seconds):** Seconds without mouse or keyboard input
-  before screen time pauses (default: `120`, range `5`-`86400`).
-* **Auto-save interval (seconds):** Frequency to flush updated daily metrics to
-  disk (default: `30`, range `5`-`3600`).
-* **Daily screen time goal (minutes):** Optional daily screen time target
-  shown in the progress ring and 7-day chart (default: `0` = disabled, shows
-  top-app focus split; set e.g. `240` for 4h goal tracking).
-* **Dashboard theme:** `Auto` (match Windows), `Dark`, or `Light`.
-* **Show system tray icon:** Toggle the TimeTrack tray icon visibility.
+* **Daily screen time goal (minutes):** Set an optional daily target in minutes
+  (default: `0` keeps goals off and shows your top-app focus split; try `240`
+  for a 4-hour goal).
+* **Dashboard appearance:** Match Windows (`Auto`), `Dark (Obsidian & Jade)`,
+  or `Light (Sage Pearl)`.
+* **Pause when away (seconds):** Stop counting after no mouse or keyboard
+  activity (default: `120`, range `5`-`86400`).
+* **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
+* **Save frequency (seconds):** How often usage stats save locally (default:
+  `30`, range `5`-`3600`).
+
+### Under the Hood (Privacy & Architecture)
+* **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
+  standalone tool mod without injecting into `explorer.exe` or other apps.
+* **100% Offline & Per-User Protected Storage:** Zero network requests. Saves
+  atomic JSON snapshots (`timetrack_today.json` + midnight archival into
+  `history/YYYY-MM-DD.json`) isolated per Windows user SID with owner-only ACLs.
+* **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
+  (`tabular-nums`), WIC icons, and `NIF_GUID` pinning, releasing graphics
+  surfaces whenever hidden.
 
 ---
 
