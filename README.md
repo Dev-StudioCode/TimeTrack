@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Local-success?style=flat-square)](#privacy--security-guarantee)
 
-> A native, clutter-free screen time dashboard crafted for clean Windows setups. Click the pinned TimeTrack icon on your taskbar to glide open an Obsidian dark or crisp light flyout showing where your day went, how today compares to yesterday, and which apps pull the most focus.
+> A native, clutter-free screen time dashboard crafted for clean Windows setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian dark or crisp light flyout showing where your day went, how today compares to yesterday, and which apps pull the most focus.
 
 ![TimeTrack Obsidian and Jade Horizon Dashboard](preview.png)
 
@@ -38,11 +38,11 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 
 ## Key Features
 
-### Taskbar-Pinned Flyout Dashboard (Left-Click Tray Icon)
+### Taskbar Flyout Dashboard (Left-Click Tray Icon)
 - **Daily Screen Time & Focus Split Ring:** Live ticking screen time display, segmented top-app focus ring (or optional daily goal limit ring), PC unlock counter, and yesterday comparison.
 - **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed average/goal line and hover inspection for exact daily totals.
 - **Top Apps Breakdown with Real Icons:** Automatically resolves real app icons and readable product names (`WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with aligned durations, `<1%` tags, click-and-drag or mouse-wheel scrolling, and hover open counts.
-- **Interactive Top Quick Guide & Controls:** Plays a minimal two-step top overlay on first open, automatically pins your taskbar icon, opens your data folder with one click, and provides a safe two-step daily reset on right-click.
+- **Interactive Top Quick Guide & Controls:** Plays a minimal two-step top overlay on first open, opens your data folder with one click, and provides a safe two-step daily reset on right-click. (To keep TimeTrack always visible on your Windows 11 taskbar, drag its icon out of the overflow menu or enable it under **Settings > Personalization > Taskbar > Other system tray icons**.)
 - **Adaptive Obsidian & Light Themes:** Matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode automatically, or overrides via Settings.
 
 ### Smart Away & Noise Filtering
