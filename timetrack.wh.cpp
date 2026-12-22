@@ -8,7 +8,7 @@
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 -lshell32 -lshlwapi -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32
+// @compilerOptions -ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 -lshell32 -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -94,13 +94,16 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 // ==/WindhawkModSettings==
 
 // clang-format off
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #include <d2d1.h>
 #include <dwmapi.h>
 #include <dwrite.h>
+#include <objbase.h>
 #include <sddl.h>
 #include <shellapi.h>
-#include <shlwapi.h>
 #include <strsafe.h>
 #include <tlhelp32.h>
 #include <wincodec.h>
@@ -119,7 +122,6 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #include <cstdlib>
 #include <cwchar>
 #include <cwctype>
-#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -917,40 +919,49 @@ bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
                   return a.activeSeconds > b.activeSeconds;
               });
 
-    std::wostringstream ss;
-    ss << L"{\n";
-    ss << L"  \"date\": \"" << EscapeJsonString(snapshot.dateString)
-       << L"\",\n";
-    ss << L"  \"totalScreenTimeSeconds\": " << snapshot.totalScreenTimeSeconds
-       << L",\n";
-    ss << L"  \"totalScreenTimeFormatted\": \""
-       << EscapeJsonString(FormatDuration(snapshot.totalScreenTimeSeconds, true))
-       << L"\",\n";
-    ss << L"  \"unlockCount\": " << snapshot.unlockCount << L",\n";
-    ss << L"  \"lastUpdated\": \""
-       << EscapeJsonString(GetCurrentTimestampString()) << L"\",\n";
-    ss << L"  \"appCount\": " << sortedApps.size() << L",\n";
-    ss << L"  \"apps\": [\n";
+    auto appendU32 = [](std::wstring& dst, uint32_t v) {
+        WCHAR buf[16];
+        StringCchPrintfW(buf, ARRAYSIZE(buf), L"%u", v);
+        dst += buf;
+    };
+
+    std::wstring jsonContent;
+    jsonContent.reserve(512 + sortedApps.size() * 140);
+    jsonContent += L"{\n  \"date\": \"";
+    jsonContent += EscapeJsonString(snapshot.dateString);
+    jsonContent += L"\",\n  \"totalScreenTimeSeconds\": ";
+    appendU32(jsonContent, snapshot.totalScreenTimeSeconds);
+    jsonContent += L",\n  \"totalScreenTimeFormatted\": \"";
+    jsonContent +=
+        EscapeJsonString(FormatDuration(snapshot.totalScreenTimeSeconds, true));
+    jsonContent += L"\",\n  \"unlockCount\": ";
+    appendU32(jsonContent, snapshot.unlockCount);
+    jsonContent += L",\n  \"lastUpdated\": \"";
+    jsonContent += EscapeJsonString(GetCurrentTimestampString());
+    jsonContent += L"\",\n  \"appCount\": ";
+    appendU32(jsonContent, static_cast<uint32_t>(sortedApps.size()));
+    jsonContent += L",\n  \"apps\": [\n";
 
     for (size_t i = 0; i < sortedApps.size(); ++i) {
         const auto& app = sortedApps[i];
-        ss << L"    {\n";
-        ss << L"      \"exe\": \"" << EscapeJsonString(app.exeName) << L"\",\n";
+        jsonContent += L"    {\n      \"exe\": \"";
+        jsonContent += EscapeJsonString(app.exeName);
+        jsonContent += L"\",\n";
         if (!app.exePath.empty()) {
-            ss << L"      \"exePath\": \"" << EscapeJsonString(app.exePath)
-               << L"\",\n";
+            jsonContent += L"      \"exePath\": \"";
+            jsonContent += EscapeJsonString(app.exePath);
+            jsonContent += L"\",\n";
         }
-        ss << L"      \"seconds\": " << app.activeSeconds << L",\n";
-        ss << L"      \"formatted\": \""
-           << EscapeJsonString(FormatDuration(app.activeSeconds)) << L"\",\n";
-        ss << L"      \"focusCount\": " << app.focusCount << L"\n";
-        ss << L"    }" << (i + 1 < sortedApps.size() ? L"," : L"") << L"\n";
+        jsonContent += L"      \"seconds\": ";
+        appendU32(jsonContent, app.activeSeconds);
+        jsonContent += L",\n      \"formatted\": \"";
+        jsonContent += EscapeJsonString(FormatDuration(app.activeSeconds));
+        jsonContent += L"\",\n      \"focusCount\": ";
+        appendU32(jsonContent, app.focusCount);
+        jsonContent += L"\n    }";
+        jsonContent += (i + 1 < sortedApps.size()) ? L",\n" : L"\n";
     }
-
-    ss << L"  ]\n";
-    ss << L"}\n";
-
-    std::wstring jsonContent = ss.str();
+    jsonContent += L"  ]\n}\n";
     int utf8Len = WideCharToMultiByte(
         CP_UTF8, 0, jsonContent.data(), static_cast<int>(jsonContent.size()),
         nullptr, 0, nullptr, nullptr);
@@ -1537,7 +1548,8 @@ bool GetProcessImageByPid(DWORD pid,
     bool ok = false;
 
     if (QueryFullProcessImageNameW(hProcess, 0, fullPath, &pathSize)) {
-        PCWSTR fileName = PathFindFileNameW(fullPath);
+        const WCHAR* slash = std::wcsrchr(fullPath, L'\\');
+        PCWSTR fileName = slash ? (slash + 1) : fullPath;
         if (fileName && *fileName) {
             outExeName = fileName;
             outFullPath = fullPath;
