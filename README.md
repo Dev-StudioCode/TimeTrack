@@ -6,9 +6,9 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Local-success?style=flat-square)](#privacy--security-guarantee)
 
-> A sleek, native digital wellbeing and active screen time dashboard for Windows. Click the tray icon to open a Direct2D Windows 11 Fluent flyout with a daily goal progress ring, 7-day trend chart, PC unlock counter, and real-time per-app usage with real app icons.
+> A sleek, native digital wellbeing and active screen time dashboard for Windows. Pinned directly to your taskbar notification area, TimeTrack opens a Direct2D Obsidian and Jade flyout with a daily goal progress ring, 7-day trend chart, PC unlock counter, and real-time per-app usage with real app icons.
 
-![TimeTrack Dark and Light Fluent Dashboard](preview.png)
+![TimeTrack Obsidian and Jade Horizon Dashboard](preview.png)
 
 ---
 
@@ -31,24 +31,24 @@
 Modern operating systems often obscure productivity data behind cloud sync services or heavy background suites. **TimeTrack** takes a native, systems-first approach:
 
 - Runs inside a dedicated `windhawk.exe` tool mod process without injecting into `explorer.exe` or other applications.
-- Renders its interactive Fluent dashboard purely via Direct2D, DirectWrite, WIC, and DWM with zero Electron/WebView overhead.
+- Renders its interactive Obsidian and Jade dashboard purely via Direct2D, DirectWrite, WIC, and DWM with zero Electron/WebView overhead.
 - Operates strictly on your local machine with zero network activity and per-user isolated JSON logs.
 
 ---
 
 ## Key Features
 
-### Interactive Fluent Flyout Dashboard (Left-Click Tray Icon)
+### Taskbar-Pinned Flyout Dashboard (Left-Click Tray Icon)
 - **Daily Screen Time & Goal Ring:** Live ticking screen time display, radial progress arc against your configurable daily goal, PC unlock counter, and automatic comparison against yesterday.
 - **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed goal/average line and hover inspection for exact daily totals.
-- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `Google Chrome`, `Discord`, `File Explorer`) paired with proportional share bars, percentages, and focus switch counts.
-- **Quick Controls:** Pause/resume tracking, open your data folder, inline two-step daily reset, and mouse-wheel scroll through all tracked apps.
-- **Adaptive Dark & Light Themes:** Automatically matches Windows 10/11 Dark or Light mode (or overrides via settings).
+- **Top Apps Breakdown with Real Icons:** Automatically extracts application icons and friendly product names (such as `Google Chrome`, `Discord`, `File Explorer`) paired with tabular durations, proportional gradient bars, `<1%` indicators, and hover focus switch counts.
+- **Clean Taskbar Integration & Controls:** Automatically pins the custom TimeTrack taskbar icon on first run (`NIF_GUID`), opens your data folder from the header or tray menu, and supports mouse-wheel scrolling and two-step daily reset via right-click.
+- **Adaptive Obsidian & Light Themes:** Automatically matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode, or overrides via settings.
 
 ### Smart Inactivity, Lock & Shell Filtering
 - **Input Inactivity:** Pauses duration accumulation when no mouse or keyboard events occur within the configured threshold (default: 120 seconds).
 - **Session Locking (`Win + L`) & Power Events:** Monitors `WM_WTSSESSION_CHANGE`, `WM_POWERBROADCAST`, `WM_ENDSESSION`, and `OpenInputDesktop` so locked hours and sleep intervals are excluded and stats flush on lock, sleep, and sign-out/shutdown.
-- **Modern App & Noise Filtering:** Resolves UWP apps hosted inside `ApplicationFrameHost.exe` and ignores empty desktop/taskbar surfaces (`Progman`, `WorkerW`, `Shell_TrayWnd`) so `File Explorer` stats stay accurate.
+- **Modern App & Noise Filtering:** Resolves UWP apps hosted inside `ApplicationFrameHost.exe`, filters transient Windows shell hosts (`ShellExperienceHost`, `SearchHost`, `RuntimeBroker`), skips generic OS fallback labels, and ignores empty desktop/taskbar surfaces (`Progman`, `WorkerW`, `Shell_TrayWnd`) so stats stay accurate.
 
 ### Per-User Atomic Local Storage & Midnight Rollover
 - Stores daily stats per Windows user (`<ModStoragePath>\<UserSID>\timetrack_today.json`) with a protected DACL restricting access to the active user, SYSTEM, and Administrators.
