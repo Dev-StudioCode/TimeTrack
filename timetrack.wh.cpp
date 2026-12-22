@@ -71,25 +71,25 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 
 // ==WindhawkModSettings==
 /*
-- idleThresholdSeconds: 120
-  $name: 'Inactivity timeout (seconds)'
-  $description: 'Pause screen time counting when no keyboard or mouse activity is detected for this duration (5 to 86400 seconds).'
-- saveIntervalSeconds: 30
-  $name: 'Auto-save interval (seconds)'
-  $description: 'How often in seconds to save updated daily stats to disk (5 to 3600 seconds).'
 - dailyGoalMinutes: 0
   $name: 'Daily screen time goal (minutes)'
-  $description: 'Optional daily screen time goal in minutes (0 to disable goal limits and show top-app focus split, e.g. 240 for 4h, up to 1440).'
+  $description: 'Set an optional daily target in minutes (0 keeps goals off and shows your top-app focus split; try 240 for a 4-hour goal).'
 - themeMode: auto
-  $name: 'Dashboard theme'
-  $description: 'Color theme used for the TimeTrack tray flyout dashboard.'
+  $name: 'Dashboard appearance'
+  $description: 'Choose the visual theme for your taskbar dashboard.'
   $options:
     - auto: 'Match Windows theme (Auto)'
     - dark: 'Dark (Obsidian & Jade)'
     - light: 'Light (Sage Pearl)'
+- idleThresholdSeconds: 120
+  $name: 'Pause when away (seconds)'
+  $description: 'Stop counting screen time after this many seconds without mouse or keyboard activity (5 to 86400).'
 - showTrayIcon: true
-  $name: 'Show system tray icon'
-  $description: 'Display the TimeTrack tray icon directly on the Windows taskbar notification area.'
+  $name: 'Show taskbar icon'
+  $description: 'Keep the TimeTrack icon visible on your Windows taskbar.'
+- saveIntervalSeconds: 30
+  $name: 'Save frequency (seconds)'
+  $description: 'How often your daily usage stats are saved locally (5 to 3600).'
 */
 // ==/WindhawkModSettings==
 
