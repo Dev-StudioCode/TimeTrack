@@ -87,6 +87,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Dashboard appearance** | `themeMode` | Option | `auto` | Visual theme for the taskbar dashboard (`auto`, `dark`, or `light`). |
 | **Pause when away (seconds)** | `idleThresholdSeconds` | Integer | `120` | Seconds without mouse or keyboard activity before counting pauses (5 to 86400). |
 | **Show taskbar icon** | `showTrayIcon` | Boolean | `true` | Keep the TimeTrack icon visible on your Windows taskbar. |
+| **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar instead of hiding it in the overflow menu (isolated from Windhawk's own icon via a dedicated tray GUID). |
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 
 ---
