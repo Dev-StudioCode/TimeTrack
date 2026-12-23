@@ -1,24 +1,21 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Digital wellbeing and daily screen time dashboard for
-// Windows with per-app stats, icons, and 7-day trends
+// @description     Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends
 // @version         1.0.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32
-// -lshell32 -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32
+// @compilerOptions -ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 -lshell32 -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # TimeTrack
 
-![TimeTrack Obsidian and Jade
-Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
+![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
 
 A native, clutter-free screen time dashboard crafted for clean Windows
 setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
