@@ -323,6 +323,53 @@ constexpr char kTimeTrackMonoLogoB64[] =
     "g5ggXgz9T5GZKDgwhrqTssXjstn7R5KMMof3Lx8bFcY8Q7XB/pO9wBzsgmrOIUaBg+PxGX7z63Y4WQ4IbMPx4chP"
     "/ob1LrGphNKOoHuUtO1+yvl/ef0HMBhBXV+fy2cAAAAASUVORK5CYII=";
 
+// 40x40 TimeTrack White Logo PNG (Base64)
+constexpr char kTimeTrackWhiteLogoB64[] =
+    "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"
+    "Hf6/+Ej9HyB3FhmEVP9IAAAAAElFTkSuQmCC";
+
 constexpr DWORD kMaxJsonLoadBytes = 10 * 1024 * 1024; // 10 MiB safety cap
 constexpr size_t kMaxCachedIcons = 64;
 constexpr WCHAR kTrayWndClass[] = L"TimeTrackTrayWndClass";
@@ -358,7 +405,8 @@ enum class ThemeMode {
 };
 
 enum class IconStyle {
-  Default,
+  White,
+  Jade,
   Monochrome,
 };
 
@@ -367,7 +415,7 @@ struct ModSettings {
   int saveIntervalSeconds = 30;
   int dailyGoalMinutes = 0;
   ThemeMode themeMode = ThemeMode::Auto;
-  IconStyle iconStyle = IconStyle::Default;
+  IconStyle iconStyle = IconStyle::White;
   bool showTrayIcon = true;
   bool pinToTaskbar = true;
 };
@@ -475,8 +523,9 @@ ID2D1Factory *g_d2dFactory = nullptr;
 IDWriteFactory *g_dwriteFactory = nullptr;
 IDWriteTypography *g_tabularTypography = nullptr;
 IWICImagingFactory *g_wicFactory = nullptr;
-IWICBitmapSource *g_logoWicBitmap = nullptr;
-IconStyle g_loadedLogoStyle = IconStyle::Default;
+IWICBitmapSource *g_headerLogoWicBitmap = nullptr;
+IWICBitmapSource *g_trayLogoWicBitmap = nullptr;
+IconStyle g_loadedTrayLogoStyle = IconStyle::White;
 ID2D1HwndRenderTarget *g_renderTarget = nullptr;
 ID2D1Bitmap *g_headerLogoBitmap = nullptr;
 std::unordered_map<std::wstring, ID2D1Bitmap *> g_d2dIconCache;
@@ -1937,22 +1986,15 @@ std::vector<BYTE> DecodeBase64Ascii(const char *src) {
   return out;
 }
 
-IWICBitmapSource *EnsureEmbeddedLogoWic() {
-  if (g_logoWicBitmap && g_loadedLogoStyle == g_settings.iconStyle) {
-    return g_logoWicBitmap;
-  }
-  SafeRelease(g_logoWicBitmap);
+IWICBitmapSource *DecodeEmbeddedPngWic(const char *logoB64) {
   if (!g_wicFactory) {
     CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                      IID_PPV_ARGS(&g_wicFactory));
   }
-  if (!g_wicFactory) {
+  if (!g_wicFactory || !logoB64) {
     return nullptr;
   }
 
-  const char *logoB64 = (g_settings.iconStyle == IconStyle::Monochrome)
-                            ? kTimeTrackMonoLogoB64
-                            : kTimeTrackLogoB64;
   std::vector<BYTE> pngBytes = DecodeBase64Ascii(logoB64);
   if (pngBytes.empty()) {
     return nullptr;
@@ -1976,6 +2018,7 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
     return nullptr;
   }
 
+  IWICBitmapSource *result = nullptr;
   IWICBitmapDecoder *decoder = nullptr;
   if (SUCCEEDED(g_wicFactory->CreateDecoderFromStream(
           stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
@@ -1988,8 +2031,7 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
         if (SUCCEEDED(converter->Initialize(
                 frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
                 nullptr, 0.0, WICBitmapPaletteTypeCustom))) {
-          g_logoWicBitmap = converter;
-          g_loadedLogoStyle = g_settings.iconStyle;
+          result = converter;
         } else {
           converter->Release();
         }
@@ -1999,18 +2041,42 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
     decoder->Release();
   }
   stream->Release();
-  return g_logoWicBitmap;
+  return result;
+}
+
+IWICBitmapSource *EnsureHeaderLogoWic() {
+  if (!g_headerLogoWicBitmap) {
+    g_headerLogoWicBitmap = DecodeEmbeddedPngWic(kTimeTrackLogoB64);
+  }
+  return g_headerLogoWicBitmap;
+}
+
+IWICBitmapSource *EnsureTrayLogoWic() {
+  if (g_trayLogoWicBitmap && g_loadedTrayLogoStyle == g_settings.iconStyle) {
+    return g_trayLogoWicBitmap;
+  }
+  SafeRelease(g_trayLogoWicBitmap);
+  const char *logoB64 = kTimeTrackWhiteLogoB64;
+  if (g_settings.iconStyle == IconStyle::Jade) {
+    logoB64 = kTimeTrackLogoB64;
+  } else if (g_settings.iconStyle == IconStyle::Monochrome) {
+    logoB64 = kTimeTrackMonoLogoB64;
+  }
+  g_trayLogoWicBitmap = DecodeEmbeddedPngWic(logoB64);
+  if (g_trayLogoWicBitmap) {
+    g_loadedTrayLogoStyle = g_settings.iconStyle;
+  }
+  return g_trayLogoWicBitmap;
 }
 
 ID2D1Bitmap *GetOrCreateHeaderLogoBitmap() {
-  if (g_headerLogoBitmap && g_loadedLogoStyle == g_settings.iconStyle) {
+  if (g_headerLogoBitmap) {
     return g_headerLogoBitmap;
   }
-  SafeRelease(g_headerLogoBitmap);
   if (!g_renderTarget) {
     return nullptr;
   }
-  IWICBitmapSource *wic = EnsureEmbeddedLogoWic();
+  IWICBitmapSource *wic = EnsureHeaderLogoWic();
   if (!wic) {
     return nullptr;
   }
@@ -3140,7 +3206,7 @@ void ToggleFlyout() {
 // Tray Icon Drawing & Lifecycle
 // ---------------------------------------------------------------------------
 HICON CreateLogoTrayIcon() {
-  IWICBitmapSource *logoSrc = EnsureEmbeddedLogoWic();
+  IWICBitmapSource *logoSrc = EnsureTrayLogoWic();
   if (!logoSrc || !g_wicFactory) {
     return nullptr;
   }
@@ -3230,8 +3296,7 @@ void RemoveTrayIcon() {
 }
 
 void RefreshLogoAssets() {
-  SafeRelease(g_headerLogoBitmap);
-  SafeRelease(g_logoWicBitmap);
+  SafeRelease(g_trayLogoWicBitmap);
   if (g_trayIcon) {
     if (g_ownsTrayIcon) {
       DestroyIcon(g_trayIcon);
@@ -3485,10 +3550,12 @@ void LoadModSettings() {
   bool oldPin = g_settings.pinToTaskbar;
   IconStyle oldIconStyle = g_settings.iconStyle;
 
-  IconStyle iconStyle = IconStyle::Default;
+  IconStyle iconStyle = IconStyle::White;
   PCWSTR rawIconStyle = Wh_GetStringSetting(L"iconStyle");
   if (rawIconStyle) {
-    if (_wcsicmp(rawIconStyle, L"monochrome") == 0) {
+    if (_wcsicmp(rawIconStyle, L"jade") == 0) {
+      iconStyle = IconStyle::Jade;
+    } else if (_wcsicmp(rawIconStyle, L"monochrome") == 0) {
       iconStyle = IconStyle::Monochrome;
     }
     Wh_FreeStringSetting(rawIconStyle);
@@ -3817,7 +3884,8 @@ void CleanupWorkerResources(HINSTANCE hInst) {
   }
   g_appMetaCache.clear();
 
-  SafeRelease(g_logoWicBitmap);
+  SafeRelease(g_headerLogoWicBitmap);
+  SafeRelease(g_trayLogoWicBitmap);
   SafeRelease(g_tabularTypography);
   SafeRelease(g_wicFactory);
   SafeRelease(g_dwriteFactory);
