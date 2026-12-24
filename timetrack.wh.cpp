@@ -55,9 +55,13 @@ to yesterday, and which apps pull the most focus.
   activity (default: `120`, range `5`-`86400`).
 * **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
 * **Pin icon to taskbar:** Automatically pin TimeTrack onto the Windows 11
-  taskbar instead of the overflow menu (default: enabled).
+  taskbar instead of the overflow menu (default: enabled; uses an isolated
+  process AppID and dedicated tray GUID so it stays independent from
+  Windhawk's own tray icon).
 * **Save frequency (seconds):** How often usage stats save locally (default:
   `30`, range `5`-`3600`).
+* **App logo style:** Choose between the signature `Jade Horizon (Default)`
+  emblem or `Monochrome Silver` for your taskbar icon and dashboard header.
 
 ### Under the Hood (Privacy & Architecture)
 * **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
