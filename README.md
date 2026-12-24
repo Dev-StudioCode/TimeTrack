@@ -89,7 +89,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Show taskbar icon** | `showTrayIcon` | Boolean | `true` | Keep the TimeTrack icon visible on your Windows taskbar. |
 | **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar instead of hiding it in the overflow menu (isolated from Windhawk's own icon via a dedicated AppID, unique tray ID, and tray GUID). |
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
-| **App logo style** | `iconStyle` | Option | `default` | Logo style for the taskbar tray icon and flyout header (`default` for Jade Horizon, or `monochrome` for Monochrome Silver). |
+| **Taskbar icon style** | `iconStyle` | Option | `white` | Logo style shown on your Windows taskbar (`white`, `jade`, or `monochrome`; the dashboard header always keeps Jade Horizon). |
 
 ---
 

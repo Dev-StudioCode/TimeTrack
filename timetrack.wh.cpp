@@ -60,8 +60,9 @@ to yesterday, and which apps pull the most focus.
   Windhawk's own tray icon).
 * **Save frequency (seconds):** How often usage stats save locally (default:
   `30`, range `5`-`3600`).
-* **App logo style:** Choose between the signature `Jade Horizon (Default)`
-  emblem or `Monochrome Silver` for your taskbar icon and dashboard header.
+* **Taskbar icon style:** Choose between `Clean White (Default)`, `Jade Horizon`,
+  or `Monochrome Silver` for your Windows taskbar icon (your dashboard
+  header always keeps the Jade Horizon emblem).
 
 ### Under the Hood (Privacy & Architecture)
 * **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
