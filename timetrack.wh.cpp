@@ -103,11 +103,12 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
-- iconStyle: default
-  $name: 'App logo style'
-  $description: 'Choose between the signature Jade Horizon emblem or a Monochrome Silver logo for your taskbar icon and dashboard.'
+- iconStyle: white
+  $name: 'Taskbar icon style'
+  $description: 'Choose the logo shown on your Windows taskbar (your dashboard header always keeps the Jade Horizon emblem).'
   $options:
-    - default: 'Jade Horizon (Default)'
+    - white: 'Clean White (Default)'
+    - jade: 'Jade Horizon'
     - monochrome: 'Monochrome Silver'
 */
 // ==/WindhawkModSettings==
