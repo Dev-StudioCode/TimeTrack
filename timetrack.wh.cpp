@@ -99,6 +99,12 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
+- iconStyle: default
+  $name: 'App logo style'
+  $description: 'Choose between the signature Jade Horizon emblem or a Monochrome Silver logo for your taskbar icon and dashboard.'
+  $options:
+    - default: 'Jade Horizon (Default)'
+    - monochrome: 'Monochrome Silver'
 */
 // ==/WindhawkModSettings==
 
@@ -347,11 +353,17 @@ enum class ThemeMode {
   Light,
 };
 
+enum class IconStyle {
+  Default,
+  Monochrome,
+};
+
 struct ModSettings {
   int idleThresholdSeconds = 120;
   int saveIntervalSeconds = 30;
   int dailyGoalMinutes = 0;
   ThemeMode themeMode = ThemeMode::Auto;
+  IconStyle iconStyle = IconStyle::Default;
   bool showTrayIcon = true;
   bool pinToTaskbar = true;
 };
@@ -460,6 +472,7 @@ IDWriteFactory *g_dwriteFactory = nullptr;
 IDWriteTypography *g_tabularTypography = nullptr;
 IWICImagingFactory *g_wicFactory = nullptr;
 IWICBitmapSource *g_logoWicBitmap = nullptr;
+IconStyle g_loadedLogoStyle = IconStyle::Default;
 ID2D1HwndRenderTarget *g_renderTarget = nullptr;
 ID2D1Bitmap *g_headerLogoBitmap = nullptr;
 std::unordered_map<std::wstring, ID2D1Bitmap *> g_d2dIconCache;
@@ -1921,9 +1934,10 @@ std::vector<BYTE> DecodeBase64Ascii(const char *src) {
 }
 
 IWICBitmapSource *EnsureEmbeddedLogoWic() {
-  if (g_logoWicBitmap) {
+  if (g_logoWicBitmap && g_loadedLogoStyle == g_settings.iconStyle) {
     return g_logoWicBitmap;
   }
+  SafeRelease(g_logoWicBitmap);
   if (!g_wicFactory) {
     CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                      IID_PPV_ARGS(&g_wicFactory));
@@ -1932,7 +1946,10 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
     return nullptr;
   }
 
-  std::vector<BYTE> pngBytes = DecodeBase64Ascii(kTimeTrackLogoB64);
+  const char *logoB64 = (g_settings.iconStyle == IconStyle::Monochrome)
+                            ? kTimeTrackMonoLogoB64
+                            : kTimeTrackLogoB64;
+  std::vector<BYTE> pngBytes = DecodeBase64Ascii(logoB64);
   if (pngBytes.empty()) {
     return nullptr;
   }
@@ -1968,6 +1985,7 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
                 frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
                 nullptr, 0.0, WICBitmapPaletteTypeCustom))) {
           g_logoWicBitmap = converter;
+          g_loadedLogoStyle = g_settings.iconStyle;
         } else {
           converter->Release();
         }
@@ -1981,9 +1999,10 @@ IWICBitmapSource *EnsureEmbeddedLogoWic() {
 }
 
 ID2D1Bitmap *GetOrCreateHeaderLogoBitmap() {
-  if (g_headerLogoBitmap) {
+  if (g_headerLogoBitmap && g_loadedLogoStyle == g_settings.iconStyle) {
     return g_headerLogoBitmap;
   }
+  SafeRelease(g_headerLogoBitmap);
   if (!g_renderTarget) {
     return nullptr;
   }
@@ -3206,6 +3225,23 @@ void RemoveTrayIcon() {
   g_lastTrayTip.clear();
 }
 
+void RefreshLogoAssets() {
+  SafeRelease(g_headerLogoBitmap);
+  SafeRelease(g_logoWicBitmap);
+  if (g_trayIcon) {
+    if (g_ownsTrayIcon) {
+      DestroyIcon(g_trayIcon);
+    }
+    g_trayIcon = nullptr;
+    g_ownsTrayIcon = false;
+  }
+  if (g_trayIconAdded && g_trayHwnd) {
+    EnsureTrayIconInitialized();
+    g_nid.hIcon = g_trayIcon;
+    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+  }
+}
+
 void UpdateTrayTooltip() {
   if (!g_trayIconAdded || !g_trayHwnd) {
     return;
@@ -3443,16 +3479,31 @@ void LoadModSettings() {
   }
 
   bool oldPin = g_settings.pinToTaskbar;
+  IconStyle oldIconStyle = g_settings.iconStyle;
+
+  IconStyle iconStyle = IconStyle::Default;
+  PCWSTR rawIconStyle = Wh_GetStringSetting(L"iconStyle");
+  if (rawIconStyle) {
+    if (_wcsicmp(rawIconStyle, L"monochrome") == 0) {
+      iconStyle = IconStyle::Monochrome;
+    }
+    Wh_FreeStringSetting(rawIconStyle);
+  }
+
   g_settings.idleThresholdSeconds = idleThreshold;
   g_settings.saveIntervalSeconds = saveInterval;
   g_settings.dailyGoalMinutes = goalMinutes;
   g_settings.themeMode = themeMode;
+  g_settings.iconStyle = iconStyle;
   g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
   g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
   if (g_trayIconAdded && oldPin != g_settings.pinToTaskbar) {
     g_trayPinSyncDone = false;
     g_trayPinAttempts = 0;
     g_forceApplyPinSetting = true;
+  }
+  if (oldIconStyle != g_settings.iconStyle) {
+    RefreshLogoAssets();
   }
 }
 
