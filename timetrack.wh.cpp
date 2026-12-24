@@ -2,7 +2,7 @@
 // @id              timetrack
 // @name            TimeTrack
 // @description     Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends
-// @version         1.0.0
+// @version         1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack

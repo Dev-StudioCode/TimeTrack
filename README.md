@@ -164,7 +164,7 @@ Or invoke Clang directly for x64:
     -shared -std=c++23 -O2 -target x86_64-w64-mingw32 `
     -DUNICODE -D_UNICODE -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 `
     -D_WIN32_IE=0x0A00 -DNTDDI_VERSION=0x0A000008 -D__USE_MINGW_ANSI_STDIO=0 `
-    -DWH_MOD '-DWH_MOD_ID=L"timetrack"' '-DWH_MOD_VERSION=L"1.0.0"' `
+    -DWH_MOD '-DWH_MOD_ID=L"timetrack"' '-DWH_MOD_VERSION=L"1.1"' `
     -Wall -Wextra -Werror `
     -I 'C:\Program Files\Windhawk\Compiler\include' `
     -include windhawk_api.h timetrack.wh.cpp `
