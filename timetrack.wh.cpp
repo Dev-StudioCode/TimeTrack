@@ -110,6 +110,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #include <objbase.h>
 #include <sddl.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <strsafe.h>
 #include <tlhelp32.h>
 #include <wincodec.h>
@@ -139,6 +140,7 @@ namespace {
 // ---------------------------------------------------------------------------
 constexpr UINT WM_TRAYICON = WM_USER + 101;
 constexpr UINT WM_APP_STOP = WM_APP + 1;
+constexpr UINT kTrayIconId = 0x5454;
 
 constexpr UINT_PTR ID_MENU_OPEN_FOLDER = 2003;
 constexpr UINT_PTR ID_MENU_RESET_CONFIRM = 2004;
@@ -3028,7 +3030,7 @@ void PositionAndShowFlyout() {
     ZeroMemory(&nii, sizeof(nii));
     nii.cbSize = sizeof(nii);
     nii.hWnd = g_trayHwnd;
-    nii.uID = 1;
+    nii.uID = kTrayIconId;
     gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
   }
   if (gotRect) {
@@ -3323,7 +3325,7 @@ void SyncTrayIconVisibility() {
     ZeroMemory(&g_nid, sizeof(g_nid));
     g_nid.cbSize = sizeof(NOTIFYICONDATAW);
     g_nid.hWnd = g_trayHwnd;
-    g_nid.uID = 1;
+    g_nid.uID = kTrayIconId;
     g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID;
     g_nid.uCallbackMessage = WM_TRAYICON;
     g_nid.hIcon = g_trayIcon;
@@ -3802,6 +3804,7 @@ void CleanupWorkerResources(HINSTANCE hInst) {
 
 DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
   HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  SetCurrentProcessExplicitAppUserModelID(L"DevStudioCode.TimeTrack");
 
   LoadModSettings();
   InitializeStoragePaths();
