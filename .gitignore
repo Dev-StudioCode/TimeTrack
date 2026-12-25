@@ -21,3 +21,6 @@ WINDHAWK_HANDOFF.md
 review.md
 ai review.md
 *.log
+
+# Raw source design assets (runtime icons are embedded)
+Assects/
