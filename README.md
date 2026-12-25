@@ -8,7 +8,7 @@
 
 > **Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
 >
-> Finally see which apps eat your day. A lightweight, private screen time tracking with 7-day trends.
+> Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends.
 
 ![TimeTrack Obsidian and Jade Horizon Dashboard](preview.png)
 
