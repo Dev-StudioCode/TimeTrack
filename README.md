@@ -6,7 +6,9 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Local-success?style=flat-square)](#privacy--security-guarantee)
 
-> A native, clutter-free screen time dashboard crafted for clean Windows setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian dark or crisp light flyout showing where your day went, how today compares to yesterday, and which apps pull the most focus.
+> **Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
+>
+> Finally see which apps eat your day. A lightweight, private screen time tracking with 7-day trends.
 
 ![TimeTrack Obsidian and Jade Horizon Dashboard](preview.png)
 
@@ -87,7 +89,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Dashboard appearance** | `themeMode` | Option | `auto` | Visual theme for the taskbar dashboard (`auto`, `dark`, or `light`). |
 | **Pause when away (seconds)** | `idleThresholdSeconds` | Integer | `120` | Seconds without mouse or keyboard activity before counting pauses (5 to 86400). |
 | **Show taskbar icon** | `showTrayIcon` | Boolean | `true` | Keep the TimeTrack icon visible on your Windows taskbar. |
-| **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar by writing `IsPromoted = 1` under `HKCU\Control Panel\NotifyIconSettings` for its tray GUID when unset (reverted on toggle-off or unload; isolated via dedicated AppID and tray ID). |
+| **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar by writing `IsPromoted = 1` under `HKCU\Control Panel\NotifyIconSettings` for its tray GUID when unset (reverted on toggle-off, sign-out, or unload; after a crash, cleaned on next unload or start when off). |
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 | **Taskbar icon style** | `iconStyle` | Option | `white` | Logo style shown on your Windows taskbar (`white`, `jade`, or `monochrome`; the dashboard header always keeps Jade Horizon). |
 
