@@ -442,6 +442,7 @@ std::wstring g_prefsJsonPath;
 std::wstring g_historyDirectory;
 
 bool g_onboardingDone = false;
+bool g_promotedPinOwned = false;
 int g_onboardingStep = 0;  // 0=off, 1=apps tip, 2=chart/tray tip
 
 HANDLE g_stopEvent = nullptr;
@@ -458,7 +459,7 @@ bool g_trayIconAdded = false;
 bool g_trayHasGuid = false;
 bool g_trayPinSyncDone = false;
 int g_trayPinAttempts = 0;
-bool g_forceApplyPinSetting = false;
+bool g_settingsLoaded = false;
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -1003,34 +1004,54 @@ bool InitializeStoragePaths() {
     return true;
 }
 
+bool SaveUserPrefs() {
+    if (!g_storageReady || g_prefsJsonPath.empty()) {
+        return false;
+    }
+    std::string content =
+        std::string("{\n  \"onboardingDone\": ") +
+        (g_onboardingDone ? "true" : "false") +
+        ",\n  \"promotedPinOwned\": " +
+        (g_promotedPinOwned ? "true" : "false") + "\n}\n";
+    HANDLE hFile =
+        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    BOOL ok = WriteFile(hFile, content.data(),
+                        static_cast<DWORD>(content.size()), &written, nullptr);
+    CloseHandle(hFile);
+    return ok && written == static_cast<DWORD>(content.size());
+}
+
 void LoadOnboardingPrefs() {
     g_onboardingDone = false;
+    g_promotedPinOwned = false;
     if (!g_storageReady || g_prefsJsonPath.empty()) {
         return;
     }
     std::wstring json;
-    if (ReadUtf8FileText(g_prefsJsonPath, json) &&
-        json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
-        g_onboardingDone = true;
+    if (ReadUtf8FileText(g_prefsJsonPath, json)) {
+        if (json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
+            g_onboardingDone = true;
+        }
+        if (json.find(L"\"promotedPinOwned\": true") != std::wstring::npos) {
+            g_promotedPinOwned = true;
+        }
     }
 }
 
 void SaveOnboardingDone() {
     g_onboardingDone = true;
     g_onboardingStep = 0;
-    if (!g_storageReady || g_prefsJsonPath.empty()) {
-        return;
-    }
-    const char content[] = "{\n  \"onboardingDone\": true\n}\n";
-    HANDLE hFile =
-        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(hFile, content, static_cast<DWORD>(sizeof(content) - 1),
-                  &written, nullptr);
-        CloseHandle(hFile);
-    }
+    SaveUserPrefs();
+}
+
+bool SavePromotedPinOwned(bool owned) {
+    g_promotedPinOwned = owned;
+    return SaveUserPrefs();
 }
 
 bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
@@ -3397,25 +3418,13 @@ void UpdateTrayTooltip() {
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
-void SyncTaskbarPinSetting(bool forceApply) {
-    if (!g_trayHasGuid || g_trayPinSyncDone) {
-        return;
-    }
-
+bool FindTimeTrackNotifyEntry(HKEY hRoot, std::wstring& outSubName) {
     WCHAR targetGuid[64] = {};
     if (StringFromGUID2(kTimeTrackTrayGuid, targetGuid, ARRAYSIZE(targetGuid)) <=
         0) {
-        g_trayPinSyncDone = true;
-        return;
+        return false;
     }
 
-    HKEY hRoot = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings",
-                      0, KEY_ENUMERATE_SUB_KEYS, &hRoot) != ERROR_SUCCESS) {
-        return;
-    }
-
-    bool found = false;
     WCHAR subName[128] = {};
     for (DWORD idx = 0;; ++idx) {
         DWORD subLen = ARRAYSIZE(subName);
@@ -3429,51 +3438,135 @@ void SyncTaskbarPinSetting(bool forceApply) {
         }
 
         HKEY hSub = nullptr;
-        if (RegOpenKeyExW(hRoot, subName, 0, KEY_READ, &hSub) !=
+        if (RegOpenKeyExW(hRoot, subName, 0, KEY_QUERY_VALUE, &hSub) !=
             ERROR_SUCCESS) {
             continue;
         }
 
         WCHAR guidVal[64] = {};
         DWORD guidBytes = sizeof(guidVal);
-        DWORD type = 0;
-        if (RegQueryValueExW(hSub, L"IconGuid", nullptr, &type,
-                             reinterpret_cast<LPBYTE>(guidVal),
-                             &guidBytes) == ERROR_SUCCESS &&
-            type == REG_SZ && _wcsicmp(guidVal, targetGuid) == 0) {
-            found = true;
+        bool match =
+            RegGetValueW(hSub, nullptr, L"IconGuid", RRF_RT_REG_SZ, nullptr,
+                         guidVal, &guidBytes) == ERROR_SUCCESS &&
+            _wcsicmp(guidVal, targetGuid) == 0;
+        RegCloseKey(hSub);
+        if (match) {
+            outSubName = subName;
+            return true;
+        }
+    }
+    return false;
+}
+
+void RemoveOwnedPromotion() {
+    if (!g_promotedPinOwned) {
+        return;
+    }
+
+    HKEY hRoot = nullptr;
+    LSTATUS openSt = RegOpenKeyExW(
+        HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0,
+        KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE, &hRoot);
+    if (openSt == ERROR_FILE_NOT_FOUND) {
+        SavePromotedPinOwned(false);
+        return;
+    }
+    if (openSt != ERROR_SUCCESS) {
+        return;
+    }
+
+    bool clearOwnership = false;
+    std::wstring subName;
+    if (FindTimeTrackNotifyEntry(hRoot, subName)) {
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hRoot, subName.c_str(), 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE,
+                          &hSub) == ERROR_SUCCESS) {
             DWORD promoted = 0;
             DWORD promBytes = sizeof(promoted);
-            DWORD promType = 0;
-            LSTATUS qProm = RegQueryValueExW(
-                hSub, L"IsPromoted", nullptr, &promType,
-                reinterpret_cast<LPBYTE>(&promoted), &promBytes);
-            RegCloseKey(hSub);
-
-            DWORD desired = g_settings.pinToTaskbar ? 1U : 0U;
-            if (forceApply ||
-                (g_settings.pinToTaskbar && qProm == ERROR_FILE_NOT_FOUND)) {
-                HKEY hWrite = nullptr;
-                if (RegOpenKeyExW(hRoot, subName, 0, KEY_SET_VALUE, &hWrite) ==
-                    ERROR_SUCCESS) {
-                    RegSetValueExW(hWrite, L"IsPromoted", 0, REG_DWORD,
-                                   reinterpret_cast<const BYTE*>(&desired),
-                                   sizeof(desired));
-                    RegCloseKey(hWrite);
+            LSTATUS qProm =
+                RegGetValueW(hSub, nullptr, L"IsPromoted", RRF_RT_REG_DWORD,
+                             nullptr, &promoted, &promBytes);
+            if (qProm == ERROR_FILE_NOT_FOUND ||
+                (qProm == ERROR_SUCCESS && promoted != 1)) {
+                clearOwnership = true;
+            } else if (qProm == ERROR_SUCCESS && promoted == 1) {
+                LSTATUS delSt = RegDeleteValueW(hSub, L"IsPromoted");
+                if (delSt == ERROR_SUCCESS || delSt == ERROR_FILE_NOT_FOUND) {
+                    clearOwnership = true;
                 }
             }
-            g_trayPinSyncDone = true;
-            g_forceApplyPinSetting = false;
-            break;
+            RegCloseKey(hSub);
         }
-        RegCloseKey(hSub);
+    } else {
+        clearOwnership = true;
     }
 
     RegCloseKey(hRoot);
-    if (!found && ++g_trayPinAttempts >= 15) {
-        g_trayPinSyncDone = true;
-        g_forceApplyPinSetting = false;
+    if (clearOwnership) {
+        SavePromotedPinOwned(false);
     }
+}
+
+void SyncTaskbarPinSetting() {
+    if (!g_settings.pinToTaskbar) {
+        RemoveOwnedPromotion();
+        g_trayPinSyncDone = true;
+        return;
+    }
+    if (!g_trayHasGuid || g_trayPinSyncDone) {
+        return;
+    }
+
+    HKEY hRoot = nullptr;
+    LSTATUS openSt = RegOpenKeyExW(
+        HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0,
+        KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE, &hRoot);
+    if (openSt == ERROR_FILE_NOT_FOUND) {
+        g_trayPinSyncDone = true;
+        return;
+    }
+    if (openSt != ERROR_SUCCESS) {
+        if (++g_trayPinAttempts >= 15) {
+            g_trayPinSyncDone = true;
+        }
+        return;
+    }
+
+    std::wstring subName;
+    bool found = FindTimeTrackNotifyEntry(hRoot, subName);
+    if (found) {
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hRoot, subName.c_str(), 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE,
+                          &hSub) == ERROR_SUCCESS) {
+            DWORD promoted = 0;
+            DWORD promBytes = sizeof(promoted);
+            LSTATUS qProm =
+                RegGetValueW(hSub, nullptr, L"IsPromoted", RRF_RT_REG_DWORD,
+                             nullptr, &promoted, &promBytes);
+            if (qProm == ERROR_SUCCESS) {
+                // Keep any existing user or Windows placement preference.
+                g_trayPinSyncDone = true;
+            } else if (qProm == ERROR_FILE_NOT_FOUND) {
+                // Record ownership before writing so unload/toggle always reverts.
+                if (SavePromotedPinOwned(true)) {
+                    DWORD val = 1;
+                    if (RegSetValueExW(hSub, L"IsPromoted", 0, REG_DWORD,
+                                       reinterpret_cast<const BYTE*>(&val),
+                                       sizeof(val)) != ERROR_SUCCESS) {
+                        SavePromotedPinOwned(false);
+                    }
+                }
+                g_trayPinSyncDone = true;
+            }
+            RegCloseKey(hSub);
+        }
+    } else if (++g_trayPinAttempts >= 15) {
+        g_trayPinSyncDone = true;
+    }
+
+    RegCloseKey(hRoot);
 }
 
 void SyncTrayIconVisibility() {
@@ -3483,6 +3576,13 @@ void SyncTrayIconVisibility() {
 
     if (g_settings.showTrayIcon && !g_trayIconAdded) {
         EnsureTrayIconInitialized();
+        // Clear any leftover tray entry from an unclean exit before adding.
+        NOTIFYICONDATAW stale{};
+        stale.cbSize = sizeof(stale);
+        stale.uFlags = NIF_GUID;
+        stale.guidItem = kTimeTrackTrayGuid;
+        Shell_NotifyIconW(NIM_DELETE, &stale);
+
         ZeroMemory(&g_nid, sizeof(g_nid));
         g_nid.cbSize = sizeof(NOTIFYICONDATAW);
         g_nid.hWnd = g_trayHwnd;
@@ -3510,7 +3610,7 @@ void SyncTrayIconVisibility() {
             g_trayPinSyncDone = false;
             g_trayPinAttempts = 0;
             g_lastTrayTip.clear();
-            SyncTaskbarPinSetting(g_forceApplyPinSetting);
+            SyncTaskbarPinSetting();
             UpdateTrayTooltip();
         }
     } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
@@ -3518,7 +3618,7 @@ void SyncTrayIconVisibility() {
         g_trayHasGuid = false;
     } else if (g_settings.showTrayIcon && g_trayIconAdded &&
                !g_trayPinSyncDone) {
-        SyncTaskbarPinSetting(g_forceApplyPinSetting);
+        SyncTaskbarPinSetting();
     }
 }
 
@@ -3617,6 +3717,8 @@ void LoadModSettings() {
         Wh_FreeStringSetting(rawIconStyle);
     }
 
+    bool wasLoaded = g_settingsLoaded;
+    g_settingsLoaded = true;
     g_settings.idleThresholdSeconds = idleThreshold;
     g_settings.saveIntervalSeconds = saveInterval;
     g_settings.dailyGoalMinutes = goalMinutes;
@@ -3624,10 +3726,14 @@ void LoadModSettings() {
     g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
-    if (g_trayIconAdded && oldPin != g_settings.pinToTaskbar) {
-        g_trayPinSyncDone = false;
-        g_trayPinAttempts = 0;
-        g_forceApplyPinSetting = true;
+    if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
+        if (!g_settings.pinToTaskbar) {
+            RemoveOwnedPromotion();
+            g_trayPinSyncDone = true;
+        } else {
+            g_trayPinSyncDone = false;
+            g_trayPinAttempts = 0;
+        }
     }
     if (oldIconStyle != g_settings.iconStyle) {
         RefreshLogoAssets();
@@ -3950,6 +4056,7 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
 void CleanupWorkerResources(HINSTANCE hInst) {
     g_trayHwndAtomic.store(nullptr);
     HideFlyout();
+    RemoveOwnedPromotion();
     RemoveTrayIcon();
 
     ReleaseD2DTargetAndBitmaps();
@@ -4009,6 +4116,9 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
     InitializeStoragePaths();
     EnsureGraphicsFactories();
     LoadTodayStatsFromFile();
+    if (!g_settings.pinToTaskbar && g_promotedPinOwned) {
+        RemoveOwnedPromotion();
+    }
 
     HINSTANCE hInst = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -4125,7 +4235,7 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
 
             OnTrackingTick(elapsedSec);
             if (g_trayIconAdded && g_trayHasGuid && !g_trayPinSyncDone) {
-                SyncTaskbarPinSetting(g_forceApplyPinSetting);
+                SyncTaskbarPinSetting();
             }
             UpdateTrayTooltip();
             if (g_flyoutVisible && g_flyoutHwnd) {
