@@ -1033,8 +1033,9 @@ bool SaveUserPrefs() {
         (g_onboardingDone ? "true" : "false") +
         ",\n  \"promotedPinOwned\": " +
         (g_promotedPinOwned ? "true" : "false") + "\n}\n";
+    std::wstring tmpPath = g_prefsJsonPath + L".tmp";
     HANDLE hFile =
-        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
+        CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
         return false;
@@ -1043,7 +1044,16 @@ bool SaveUserPrefs() {
     BOOL ok = WriteFile(hFile, content.data(),
                         static_cast<DWORD>(content.size()), &written, nullptr);
     CloseHandle(hFile);
-    return ok && written == static_cast<DWORD>(content.size());
+    if (!ok || written != static_cast<DWORD>(content.size())) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    if (!MoveFileExW(tmpPath.c_str(), g_prefsJsonPath.c_str(),
+                     MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    return true;
 }
 
 void LoadOnboardingPrefs() {
@@ -1070,8 +1080,13 @@ void SaveOnboardingDone() {
 }
 
 bool SavePromotedPinOwned(bool owned) {
+    bool prev = g_promotedPinOwned;
     g_promotedPinOwned = owned;
-    return SaveUserPrefs();
+    if (!SaveUserPrefs()) {
+        g_promotedPinOwned = prev;
+        return false;
+    }
+    return true;
 }
 
 bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
@@ -4046,8 +4061,11 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
             return 0;
 
         case WM_ENDSESSION:
-            if (wParam && g_statsDirty) {
-                FlushTodayStatsToFile();
+            if (wParam) {
+                if (g_statsDirty) {
+                    FlushTodayStatsToFile();
+                }
+                RemoveOwnedPromotion();
             }
             return 0;
 
