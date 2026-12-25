@@ -22,9 +22,10 @@ setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
 dark or crisp light flyout showing where your day went, how today compares
 to yesterday, and which apps pull the most focus.
 
-> **Tip:** To keep TimeTrack visible right on your Windows 11 taskbar, drag its
-> tray icon out of the overflow chevron (`^`) onto the taskbar, or enable it
-> under **Settings > Personalization > Taskbar > Other system tray icons**.
+> **Tip:** On Windows 11, **Pin icon to taskbar** is enabled by default so
+> TimeTrack appears directly on the taskbar. If your Windows build keeps it in
+> the overflow chevron (`^`), drag it onto the taskbar or toggle it under
+> **Settings > Personalization > Taskbar > Other system tray icons**.
 
 ### Why You Will Love It
 * **Instant Taskbar Insights:** Click the TimeTrack taskbar icon for one-click
@@ -55,9 +56,11 @@ to yesterday, and which apps pull the most focus.
   activity (default: `120`, range `5`-`86400`).
 * **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
 * **Pin icon to taskbar:** Automatically pin TimeTrack onto the Windows 11
-  taskbar instead of the overflow menu (default: enabled; uses an isolated
-  process AppID and dedicated tray GUID so it stays independent from
-  Windhawk's own tray icon).
+  taskbar instead of the overflow menu (default: enabled). Sets `IsPromoted = 1`
+  under `HKCU\Control Panel\NotifyIconSettings` for TimeTrack's tray GUID when
+  no preference is set yet, uses an isolated process AppID and tray ID so it
+  stays independent from Windhawk's own icon, and removes its owned value on
+  toggle-off or mod unload.
 * **Save frequency (seconds):** How often usage stats save locally (default:
   `30`, range `5`-`3600`).
 * **Taskbar icon style:** Choose between `Clean White (Default)`, `Jade Horizon`,
@@ -69,8 +72,14 @@ to yesterday, and which apps pull the most focus.
   standalone tool mod without injecting into `explorer.exe` or other apps.
 * **100% Offline & Per-User Protected Storage:** Zero network requests. Saves
   atomic JSON snapshots (`timetrack_today.json` + midnight archival into
-  `history/YYYY-MM-DD.json`) isolated per Windows user SID with ACLs
-  restricted to that user, `SYSTEM`, and `Administrators`.
+  `history/YYYY-MM-DD.json` and `timetrack_prefs.json`) isolated per Windows
+  user SID with ACLs restricted to that user, `SYSTEM`, and `Administrators`.
+* **Reversible Registry Pinning (Windows 11):** When **Pin icon to taskbar** is
+  on, writes `IsPromoted` (`REG_DWORD` `1`) under
+  `HKCU\Control Panel\NotifyIconSettings\<entry>` matching TimeTrack's
+  `IconGuid` only if unset, tracks ownership in `timetrack_prefs.json`, and
+  deletes that value when turned off or unloaded (if terminated unexpectedly,
+  it is removed on next start or in Windows Settings).
 * **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
   (`tabular-nums`), and WIC icons, releasing graphics surfaces whenever hidden.
 
@@ -100,7 +109,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
   $description: 'Keep the TimeTrack icon visible on your Windows taskbar.'
 - pinToTaskbar: true
   $name: 'Pin icon to taskbar'
-  $description: 'Automatically pin the TimeTrack icon directly onto the Windows 11 taskbar instead of hiding it in the overflow menu.'
+  $description: 'Pin TimeTrack onto the Windows 11 taskbar by writing IsPromoted=1 under HKCU\Control Panel\NotifyIconSettings for its tray GUID when unset (reverted when disabled or unloaded, unless terminated unexpectedly).'
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
@@ -132,6 +141,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #if __has_include(<windhawk_tool_mod.h>)
 #include <windhawk_tool_mod.h>
 #endif
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <array>
@@ -3693,28 +3703,24 @@ void LoadModSettings() {
     }
 
     ThemeMode themeMode = ThemeMode::Auto;
-    PCWSTR rawTheme = Wh_GetStringSetting(L"themeMode");
-    if (rawTheme) {
-        if (_wcsicmp(rawTheme, L"dark") == 0) {
-            themeMode = ThemeMode::Dark;
-        } else if (_wcsicmp(rawTheme, L"light") == 0) {
-            themeMode = ThemeMode::Light;
-        }
-        Wh_FreeStringSetting(rawTheme);
+    WindhawkUtils::StringSetting themeSetting =
+        WindhawkUtils::StringSetting::make(L"themeMode");
+    if (_wcsicmp(themeSetting, L"dark") == 0) {
+        themeMode = ThemeMode::Dark;
+    } else if (_wcsicmp(themeSetting, L"light") == 0) {
+        themeMode = ThemeMode::Light;
     }
 
     bool oldPin = g_settings.pinToTaskbar;
     IconStyle oldIconStyle = g_settings.iconStyle;
 
     IconStyle iconStyle = IconStyle::White;
-    PCWSTR rawIconStyle = Wh_GetStringSetting(L"iconStyle");
-    if (rawIconStyle) {
-        if (_wcsicmp(rawIconStyle, L"jade") == 0) {
-            iconStyle = IconStyle::Jade;
-        } else if (_wcsicmp(rawIconStyle, L"monochrome") == 0) {
-            iconStyle = IconStyle::Monochrome;
-        }
-        Wh_FreeStringSetting(rawIconStyle);
+    WindhawkUtils::StringSetting iconStyleSetting =
+        WindhawkUtils::StringSetting::make(L"iconStyle");
+    if (_wcsicmp(iconStyleSetting, L"jade") == 0) {
+        iconStyle = IconStyle::Jade;
+    } else if (_wcsicmp(iconStyleSetting, L"monochrome") == 0) {
+        iconStyle = IconStyle::Monochrome;
     }
 
     bool wasLoaded = g_settingsLoaded;
