@@ -87,7 +87,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Dashboard appearance** | `themeMode` | Option | `auto` | Visual theme for the taskbar dashboard (`auto`, `dark`, or `light`). |
 | **Pause when away (seconds)** | `idleThresholdSeconds` | Integer | `120` | Seconds without mouse or keyboard activity before counting pauses (5 to 86400). |
 | **Show taskbar icon** | `showTrayIcon` | Boolean | `true` | Keep the TimeTrack icon visible on your Windows taskbar. |
-| **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar instead of hiding it in the overflow menu (isolated from Windhawk's own icon via a dedicated AppID, unique tray ID, and tray GUID). |
+| **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar by writing `IsPromoted = 1` under `HKCU\Control Panel\NotifyIconSettings` for its tray GUID when unset (reverted on toggle-off or unload; isolated via dedicated AppID and tray ID). |
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 | **Taskbar icon style** | `iconStyle` | Option | `white` | Logo style shown on your Windows taskbar (`white`, `jade`, or `monochrome`; the dashboard header always keeps Jade Horizon). |
 
@@ -182,3 +182,16 @@ Or invoke Clang directly for x64:
 
 - **Author:** [Dev-StudioCode](https://github.com/Dev-StudioCode)
 - **License:** Licensed under the [MIT License](LICENSE). Free for personal and commercial use.
+
+---
+
+## More Mods by Dev-StudioCode
+
+1. [Safe Audio & Headphone Volume Guard](https://windhawk.net/mods/audio-hardware-volume-preset)
+2. [Remove Shortcut Arrow Icons](https://windhawk.net/mods/remove-shortcut-arrows)
+3. [Virtual Desktop Wallpaper Switch](https://windhawk.net/mods/virtual-desktop-wallpaper-switch)
+4. [Edge No Bleed](https://windhawk.net/mods/edge-no-bleed)
+5. [Bluetooth Auto Toggle](https://windhawk.net/mods/bluetooth-auto-toggle)
+6. [Bluetooth No Sleep](https://windhawk.net/mods/bluetooth-no-sleep)
+7. [Voicemeeter Auto Output Select](https://windhawk.net/mods/voicemeeter-auto-output-select)
+8. [ZoneShift - Per-App Timezone Spoofer](https://windhawk.net/mods/zoneshift)

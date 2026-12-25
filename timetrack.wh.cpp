@@ -83,6 +83,16 @@ to yesterday, and which apps pull the most focus.
 * **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
   (`tabular-nums`), and WIC icons, releasing graphics surfaces whenever hidden.
 
+### More Mods by Dev-StudioCode
+1. [Safe Audio & Headphone Volume Guard](https://windhawk.net/mods/audio-hardware-volume-preset)
+2. [Remove Shortcut Arrow Icons](https://windhawk.net/mods/remove-shortcut-arrows)
+3. [Virtual Desktop Wallpaper Switch](https://windhawk.net/mods/virtual-desktop-wallpaper-switch)
+4. [Edge No Bleed](https://windhawk.net/mods/edge-no-bleed)
+5. [Bluetooth Auto Toggle](https://windhawk.net/mods/bluetooth-auto-toggle)
+6. [Bluetooth No Sleep](https://windhawk.net/mods/bluetooth-no-sleep)
+7. [Voicemeeter Auto Output Select](https://windhawk.net/mods/voicemeeter-auto-output-select)
+8. [ZoneShift - Per-App Timezone Spoofer](https://windhawk.net/mods/zoneshift)
+
 ---
 
 Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/TimeTrack)
