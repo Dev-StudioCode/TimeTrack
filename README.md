@@ -92,7 +92,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Pin icon to taskbar** | `pinToTaskbar` | Boolean | `true` | Automatically pin TimeTrack onto the Windows 11 taskbar by writing `IsPromoted = 1` under `HKCU\Control Panel\NotifyIconSettings` for its tray GUID when unset (reverted on toggle-off, sign-out, or unload; after a crash, cleaned on next unload or start when off). |
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 | **Taskbar icon style** | `iconStyle` | Option | `white` | Logo style shown on your Windows taskbar (`white`, `jade`, or `monochrome`; the dashboard header always keeps Jade Horizon). |
-| **Timezone** | `timezone` | Option | `system` | Time zone used for daily rollover, 7-day dates, and saved timestamps (`system` follows Windows, or pick any global preset). |
+| **Timezone** | `timezone` | Option | `system` | Time zone used for daily rollover, 7-day dates, and saved timestamps (`system` follows Windows; changing it may roll to another calendar day). |
 
 ---
 
