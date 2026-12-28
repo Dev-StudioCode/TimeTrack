@@ -380,6 +380,7 @@ struct ModSettings {
     IconStyle iconStyle = IconStyle::White;
     bool showTrayIcon = true;
     bool pinToTaskbar = true;
+    std::wstring timezone = L"system";
 };
 
 struct AppUsageRecord {
@@ -475,6 +476,8 @@ bool g_trayHasGuid = false;
 bool g_trayPinSyncDone = false;
 int g_trayPinAttempts = 0;
 bool g_settingsLoaded = false;
+bool g_hasCustomTz = false;
+DYNAMIC_TIME_ZONE_INFORMATION g_customDtzi = {};
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -582,7 +585,33 @@ std::wstring FormatDateString(const SYSTEMTIME& st) {
     return std::wstring(buffer);
 }
 
+void ResolveCustomTimeZone(PCWSTR tzKey) {
+    g_hasCustomTz = false;
+    g_customDtzi = {};
+    if (!tzKey || *tzKey == L'\0' || _wcsicmp(tzKey, L"system") == 0) {
+        return;
+    }
+    DYNAMIC_TIME_ZONE_INFORMATION dtzi{};
+    for (DWORD idx = 0;
+         EnumDynamicTimeZoneInformation(idx, &dtzi) == ERROR_SUCCESS; ++idx) {
+        if (_wcsicmp(dtzi.TimeZoneKeyName, tzKey) == 0) {
+            g_customDtzi = dtzi;
+            g_hasCustomTz = true;
+            return;
+        }
+    }
+}
+
 void GetConfiguredLocalTime(SYSTEMTIME* outSt) {
+    if (g_hasCustomTz) {
+        SYSTEMTIME utc{};
+        GetSystemTime(&utc);
+        TIME_ZONE_INFORMATION tzi{};
+        if (GetTimeZoneInformationForYear(utc.wYear, &g_customDtzi, &tzi) &&
+            SystemTimeToTzSpecificLocalTime(&tzi, &utc, outSt)) {
+            return;
+        }
+    }
     GetLocalTime(outSt);
 }
 
@@ -3737,6 +3766,7 @@ void LoadModSettings() {
 
     bool oldPin = g_settings.pinToTaskbar;
     IconStyle oldIconStyle = g_settings.iconStyle;
+    std::wstring oldTimezone = g_settings.timezone;
 
     IconStyle iconStyle = IconStyle::White;
     WindhawkUtils::StringSetting iconStyleSetting =
@@ -3747,6 +3777,11 @@ void LoadModSettings() {
         iconStyle = IconStyle::Monochrome;
     }
 
+    WindhawkUtils::StringSetting tzSetting =
+        WindhawkUtils::StringSetting::make(L"timezone");
+    std::wstring newTimezone =
+        (*tzSetting != L'\0') ? tzSetting.get() : L"system";
+
     bool wasLoaded = g_settingsLoaded;
     g_settingsLoaded = true;
     g_settings.idleThresholdSeconds = idleThreshold;
@@ -3756,6 +3791,14 @@ void LoadModSettings() {
     g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+    g_settings.timezone = newTimezone;
+    if (!wasLoaded ||
+        _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
+        ResolveCustomTimeZone(g_settings.timezone.c_str());
+        if (wasLoaded) {
+            LoadRecentHistoryTotals();
+        }
+    }
     if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
         if (!g_settings.pinToTaskbar) {
             RemoveOwnedPromotion();
