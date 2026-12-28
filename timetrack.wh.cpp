@@ -53,6 +53,7 @@ to yesterday, and which apps pull the most focus.
 | **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
+| **Timezone** | `System` | Time zone used for midnight rollover, 7-day history dates, and timestamps (`System` follows Windows). |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
 > Windows build keeps it in the overflow chevron (`^`), drag it onto the taskbar
