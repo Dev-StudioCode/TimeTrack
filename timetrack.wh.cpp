@@ -582,15 +582,19 @@ std::wstring FormatDateString(const SYSTEMTIME& st) {
     return std::wstring(buffer);
 }
 
+void GetConfiguredLocalTime(SYSTEMTIME* outSt) {
+    GetLocalTime(outSt);
+}
+
 std::wstring GetCurrentDateString() {
     SYSTEMTIME st{};
-    GetLocalTime(&st);
+    GetConfiguredLocalTime(&st);
     return FormatDateString(st);
 }
 
 std::wstring GetCurrentTimestampString() {
     SYSTEMTIME st{};
-    GetLocalTime(&st);
+    GetConfiguredLocalTime(&st);
     WCHAR buffer[64];
     StringCchPrintfW(buffer, ARRAYSIZE(buffer),
                      L"%04u-%02u-%02u %02u:%02u:%02u",
@@ -1199,7 +1203,7 @@ void LoadRecentHistoryTotals() {
                                                   L"Thu", L"Fri", L"Sat"};
 
     SYSTEMTIME nowLocal{};
-    GetLocalTime(&nowLocal);
+    GetConfiguredLocalTime(&nowLocal);
     FILETIME nowFt{};
     SystemTimeToFileTime(&nowLocal, &nowFt);
 
