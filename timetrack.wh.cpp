@@ -125,6 +125,24 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - white: 'Clean White (Default)'
     - jade: 'Jade Horizon'
     - monochrome: 'Monochrome Silver'
+- timezone: system
+  $name: 'Timezone'
+  $description: 'Time zone used for daily rollover, 7-day dates, and timestamps (System follows Windows).'
+  $options:
+    - system: 'System Timezone (Default)'
+    - UTC: 'UTC (UTC+00:00)'
+    - Pacific Standard Time: 'US Pacific - Los Angeles (UTC-08:00 / -07:00)'
+    - Mountain Standard Time: 'US Mountain - Denver (UTC-07:00 / -06:00)'
+    - Central Standard Time: 'US Central - Chicago (UTC-06:00 / -05:00)'
+    - Eastern Standard Time: 'US Eastern - New York (UTC-05:00 / -04:00)'
+    - GMT Standard Time: 'London, UK (GMT / BST)'
+    - W. Europe Standard Time: 'Central Europe - Berlin, Paris (CET / CEST)'
+    - Arabian Standard Time: 'Dubai, UAE (UTC+04:00)'
+    - India Standard Time: 'India - IST (UTC+05:30)'
+    - Singapore Standard Time: 'Singapore (UTC+08:00)'
+    - China Standard Time: 'Beijing, Shanghai (UTC+08:00)'
+    - Tokyo Standard Time: 'Tokyo, Japan (UTC+09:00)'
+    - AUS Eastern Standard Time: 'Sydney, Australia (AEST / AEDT)'
 */
 // ==/WindhawkModSettings==
 
