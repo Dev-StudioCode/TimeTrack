@@ -2,7 +2,7 @@
 // @id              timetrack
 // @name            TimeTrack
 // @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
-// @version         1.1
+// @version         1.2
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
