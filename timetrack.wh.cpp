@@ -464,6 +464,7 @@ struct ThemePalette {
 // ---------------------------------------------------------------------------
 ModSettings g_settings;
 DailyStats g_dailyStats;
+DailyStats g_viewedDayStats;
 std::array<DaySummary, 6> g_past6Days;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
@@ -538,8 +539,10 @@ UINT g_textFormatsDpi = 0;
 float g_flyoutDpiScale = 1.0f;
 bool g_flyoutVisible = false;
 int g_appScrollOffset = 0;
+int g_selectedDayIndex = 6;  // 0..5 = g_past6Days, 6 = today
 int g_hoveredBarIndex = -1;
 int g_hoveredAppRow = -1;
+bool g_hoverTodayBtn = false;
 bool g_hoverFolderBtn = false;
 bool g_hoverGuideNextBtn = false;
 bool g_hoverGuideSkipBtn = false;
@@ -1980,6 +1983,8 @@ void OnTrackingTick(uint32_t elapsedSeconds) {
             SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
         }
         g_statsDirty = false;
+        g_selectedDayIndex = 6;
+        g_viewedDayStats = DailyStats{};
         LoadRecentHistoryTotals();
     }
 
@@ -2492,10 +2497,17 @@ void DrawHeaderIcons(ID2D1RenderTarget* rt,
     SafeRelease(iconBrush);
 }
 
-std::vector<AppUsageRecord> GetSortedTodayApps() {
+const DailyStats& GetDisplayedStats() {
+    return (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6)
+               ? g_viewedDayStats
+               : g_dailyStats;
+}
+
+std::vector<AppUsageRecord> GetSortedDisplayedApps() {
+    const DailyStats& stats = GetDisplayedStats();
     std::vector<AppUsageRecord> sorted;
-    sorted.reserve(g_dailyStats.apps.size());
-    for (const auto& pair : g_dailyStats.apps) {
+    sorted.reserve(stats.apps.size());
+    for (const auto& pair : stats.apps) {
         if (pair.second.activeSeconds > 0 &&
             !IsIgnoredExeName(pair.second.exeName)) {
             sorted.push_back(pair.second);
@@ -2555,7 +2567,7 @@ void RenderFlyout(HWND hwnd) {
         static_cast<UINT32>((std::max)(1L, rcClient.right - rcClient.left)),
         static_cast<UINT32>((std::max)(1L, rcClient.bottom - rcClient.top))};
 
-    auto sortedApps = GetSortedTodayApps();
+    auto sortedApps = GetSortedDisplayedApps();
     int totalApps = static_cast<int>(sortedApps.size());
     int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
     g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
@@ -3287,7 +3299,7 @@ void PositionAndShowFlyout() {
         g_onboardingStep = 1;
     }
 
-    auto sortedApps = GetSortedTodayApps();
+    auto sortedApps = GetSortedDisplayedApps();
     float heightDip = ComputeFlyoutHeightDip(sortedApps.size());
 
     UINT dpi = GetDpiForWindow(g_trayHwnd ? g_trayHwnd : g_flyoutHwnd);
@@ -3358,6 +3370,7 @@ void PositionAndShowFlyout() {
     }
     g_hoveredBarIndex = -1;
     g_hoveredAppRow = -1;
+    g_hoverTodayBtn = false;
     g_hoverFolderBtn = false;
     g_hoverGuideNextBtn = false;
     g_hoverGuideSkipBtn = false;
@@ -3379,6 +3392,8 @@ void HideFlyout(bool fromDeactivate = false) {
     if (g_flyoutHwnd && g_flyoutVisible) {
         ShowWindow(g_flyoutHwnd, SW_HIDE);
         g_flyoutVisible = false;
+        g_selectedDayIndex = 6;
+        g_viewedDayStats = DailyStats{};
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
         }
@@ -3772,6 +3787,8 @@ void ResetTodayStats() {
     g_currentActiveAppKey.clear();
     g_currentActiveAppDisplay.clear();
     g_appScrollOffset = 0;
+    g_selectedDayIndex = 6;
+    g_viewedDayStats = DailyStats{};
     g_statsDirty = true;
     FlushTodayStatsToFile();
     UpdateTrayTooltip();
@@ -3850,6 +3867,8 @@ void LoadModSettings() {
         _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
         ResolveCustomTimeZone(g_settings.timezone.c_str());
         if (wasLoaded) {
+            g_selectedDayIndex = 6;
+            g_viewedDayStats = DailyStats{};
             LoadRecentHistoryTotals();
         }
     }
@@ -3919,7 +3938,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 static_cast<float>(static_cast<short>(HIWORD(lParam))) /
                 g_flyoutDpiScale;
             if (PointInRect(mx, my, g_appsListRect)) {
-                auto sortedApps = GetSortedTodayApps();
+                auto sortedApps = GetSortedDisplayedApps();
                 if (sortedApps.size() > kMaxVisibleAppRows) {
                     SetCapture(hWnd);
                     g_isDraggingApps = true;
@@ -3958,7 +3977,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 if (std::fabs(dy) > 3.0f) {
                     g_didDragScroll = true;
                 }
-                auto sortedApps = GetSortedTodayApps();
+                auto sortedApps = GetSortedDisplayedApps();
                 int maxOffset = (std::max)(
                     0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
                 int rowDelta = static_cast<int>(
@@ -4026,7 +4045,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(wParam);
-            auto sortedApps = GetSortedTodayApps();
+            auto sortedApps = GetSortedDisplayedApps();
             int maxOffset = (std::max)(
                 0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
             int nextOffset =
