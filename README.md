@@ -42,7 +42,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 
 ### Taskbar Flyout Dashboard (Left-Click Tray Icon)
 - **Daily Screen Time & Focus Split Ring:** Live ticking screen time display, segmented top-app focus ring (or optional daily goal limit ring), PC unlock counter, and yesterday comparison.
-- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed average/goal line and hover inspection for exact daily totals.
+- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed average/goal line, hover totals, and clickable bars to view any previous day's full breakdown.
 - **Top Apps Breakdown with Real Icons:** Automatically resolves real app icons and readable product names (`WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with aligned durations, `<1%` tags, click-and-drag or mouse-wheel scrolling, and hover open counts.
 - **Interactive Top Quick Guide & Controls:** Plays a minimal two-step top overlay on first open, opens your data folder with one click, and provides a safe two-step daily reset on right-click. (To keep TimeTrack always visible on your Windows 11 taskbar, drag its icon out of the overflow menu or enable it under **Settings > Personalization > Taskbar > Other system tray icons**.)
 - **Adaptive Obsidian & Light Themes:** Matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode automatically, or overrides via Settings.

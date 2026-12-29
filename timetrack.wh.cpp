@@ -31,8 +31,9 @@ to yesterday, and which apps pull the most focus.
 * **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
   glance with zero nagging, or set a daily target in Settings for subtle goal
   pacing.
-* **7-Day Activity Trends:** Compare today against the past week and hover any
-  bar for exact daily totals.
+* **7-Day Activity Trends:** Compare today against the past week, hover any
+  bar for exact totals, and click any day bar to inspect that day's full app
+  breakdown.
 * **Real App Icons & Smooth Scrolling:** Clean app names, aligned tabular
   timestamps, `<1%` tags, mouse-wheel or click-and-drag scrolling, and hover
   tooltips for app open counts.
