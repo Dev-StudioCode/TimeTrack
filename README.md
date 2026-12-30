@@ -32,7 +32,7 @@
 
 TimeTrack is built for Windows users who love minimal, dark, translucent, and glass desktop setups and want instant awareness of their daily screen habits without heavy background software:
 
-- **One-click taskbar dashboard:** Check your day's totals, unlocks, and 7-day trend right where you already work.
+- **One-click taskbar dashboard:** Check your day's totals, unlocks, and sliding 5-week trend right where you already work.
 - **Pairs with custom setups:** Automatically adapts to dark (`Obsidian & Jade`) or light (`Sage Pearl`) aesthetics with aligned tabular digits.
 - **Zero cloud, zero clutter:** Tracks exclusively offline inside an isolated Windhawk tool mod.
 
@@ -42,8 +42,8 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 
 ### Taskbar Flyout Dashboard (Left-Click Tray Icon)
 - **Daily Screen Time & Focus Split Ring:** Live ticking screen time display, segmented top-app focus ring (or optional daily goal limit ring), PC unlock counter, and yesterday comparison.
-- **Last 7 Days Activity Chart:** Rounded bar chart comparing today with the past 6 days, including a dashed average/goal line, hover totals, and clickable bars to view any previous day's full breakdown.
-- **Top Apps Breakdown with Real Icons:** Automatically resolves real app icons and readable product names (`WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) paired with aligned durations, `<1%` tags, click-and-drag or mouse-wheel scrolling, and hover open counts.
+- **Sliding 5-Week Activity Chart:** Rounded 7-bar rolling chart with `<` / `>` buttons, horizontal drag, trackpad swipe, and mouse-wheel sliding across up to 5 weeks (35 rolling days) of active usage, plus dashed average/goal lines, hover totals, and clickable bars for any day's full breakdown.
+- **Top Apps Breakdown with Async Icon Loading:** Resolves real app icons and readable product names (`WhatsApp`, `Google Chrome`, `Discord`, `File Explorer`) asynchronously without blocking startup or history clicks, paired with aligned durations, `<1%` tags, click-and-drag or mouse-wheel scrolling, and hover open counts.
 - **Interactive Top Quick Guide & Controls:** Plays a minimal two-step top overlay on first open, opens your data folder with one click, and provides a safe two-step daily reset on right-click. (To keep TimeTrack always visible on your Windows 11 taskbar, drag its icon out of the overflow menu or enable it under **Settings > Personalization > Taskbar > Other system tray icons**.)
 - **Adaptive Obsidian & Light Themes:** Matches Windows 10/11 Dark (`Obsidian & Jade`) or Light (`Sage Pearl`) mode automatically, or overrides via Settings.
 
@@ -93,6 +93,7 @@ TimeTrack is built for Windows users who love minimal, dark, translucent, and gl
 | **Save frequency (seconds)** | `saveIntervalSeconds` | Integer | `30` | How often daily usage stats are saved locally (5 to 3600). |
 | **Taskbar icon style** | `iconStyle` | Option | `white` | Logo style shown on your Windows taskbar (`white`, `jade`, or `monochrome`; the dashboard header always keeps Jade Horizon). |
 | **Timezone** | `timezone` | Option | `system` | Time zone used for daily rollover, 7-day dates, and saved timestamps (`system` follows Windows; changing it may roll to another calendar day). |
+| **History chart range** | `historyRange` | Option | `5w` | Show up to 5 weeks (`5w`, 35 rolling days) of active usage history with left/right sliding, or lock the chart to 7 days (`1w`). |
 
 ---
 

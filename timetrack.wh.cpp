@@ -31,12 +31,14 @@ to yesterday, and which apps pull the most focus.
 * **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
   glance with zero nagging, or set a daily target in Settings for subtle goal
   pacing.
-* **7-Day Activity Trends:** Compare today against the past week, hover any
-  bar for exact totals, and click any day bar to inspect that day's full app
-  breakdown.
-* **Real App Icons & Smooth Scrolling:** Clean app names, aligned tabular
-  timestamps, `<1%` tags, mouse-wheel or click-and-drag scrolling, and hover
-  tooltips for app open counts.
+* **5-Week Sliding Activity Trends:** View the last 7 days or slide across
+  up to 5 weeks (35 rolling days) of active history via the `<` / `>` arrows,
+  horizontal drag, trackpad swipe, or mouse wheel, and click any day bar to
+  inspect that day's full app breakdown.
+* **Real App Icons & Non-Blocking Startup:** Smoothly resolves app icons and
+  friendly names asynchronously, with aligned tabular timestamps, `<1%` tags,
+  mouse-wheel or click-and-drag scrolling, and hover tooltips for app open
+  counts.
 * **Smart Away Detection:** Automatically pauses when you step away, lock your
   PC (`Win + L`), or sleep, while filtering out background overlays.
 * **Right-Click Controls & First-Run Guide:** Two quick overlay hints on first
@@ -55,6 +57,7 @@ to yesterday, and which apps pull the most focus.
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
 | **Timezone** | `System` | Time zone used for midnight rollover, 7-day history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
+| **History chart range** | `5 weeks / 35 days` | Show up to 5 weeks (35 rolling days) of active usage history with left/right sliding, or lock the chart to 7 days. |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
 > Windows build keeps it in the overflow chevron (`^`), drag it onto the taskbar
