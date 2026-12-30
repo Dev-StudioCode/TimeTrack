@@ -489,6 +489,7 @@ int g_chartWindowStart = kDefaultChartWindowStart;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
 std::unordered_map<std::wstring, AppDisplayMeta> g_appMetaCache;
+std::unordered_map<std::wstring, HWND> g_lastScanHwnds;
 
 bool g_isUserIdle = false;
 bool g_isSessionLocked = false;
@@ -1624,12 +1625,23 @@ void UpdateAppMetadataCache(const std::wstring& key,
     if (meta.exePath.empty() && !exePath.empty()) {
         meta.exePath = exePath;
     }
-    bool pathValid =
-        !meta.exePath.empty() &&
-        GetFileAttributesW(meta.exePath.c_str()) != INVALID_FILE_ATTRIBUTES;
+    bool pathChecked = false;
+    bool pathValid = false;
+    auto checkPathValid = [&]() {
+        if (!pathChecked) {
+            pathChecked = true;
+            pathValid =
+                !meta.exePath.empty() &&
+                GetFileAttributesW(meta.exePath.c_str()) !=
+                    INVALID_FILE_ATTRIBUTES;
+        }
+        return pathValid;
+    };
+
     if (!meta.nameAttempted && !meta.exePath.empty()) {
-        meta.friendlyName = pathValid ? ReadExeFriendlyName(meta.exePath, exeName)
-                                      : StripExeExtension(exeName);
+        meta.friendlyName = checkPathValid()
+                                ? ReadExeFriendlyName(meta.exePath, exeName)
+                                : StripExeExtension(exeName);
         meta.nameAttempted = true;
     } else if (meta.friendlyName.empty()) {
         meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
@@ -1673,7 +1685,7 @@ void UpdateAppMetadataCache(const std::wstring& key,
     // 2. Fallback to executable PE / shell icon only when the file exists.
     if (!meta.wicIcon && !meta.exePath.empty() && !meta.pathIconAttempted) {
         meta.pathIconAttempted = true;
-        if (pathValid) {
+        if (checkPathValid()) {
             HICON hLarge = nullptr;
             if (ExtractIconExW(meta.exePath.c_str(), 0, &hLarge, nullptr, 1) >
                     0 &&
@@ -1817,11 +1829,11 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
     }
 
     // Throttle expensive system-wide process/window scans across clicks/scrolls.
-    VisibleWindowSearch winSearch{&needPathOrIcon, {}};
     ULONGLONG nowMs = GetTickCount64();
     if (!g_appMetaCache[targetKey].pidScanAttempted &&
         (g_lastProcessScanMs == 0 || nowMs - g_lastProcessScanMs >= 10000)) {
         g_lastProcessScanMs = nowMs;
+        VisibleWindowSearch winSearch{&needPathOrIcon, {}};
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W pe{};
@@ -1848,6 +1860,7 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
 
         EnumWindows(EnumMissingIconWindowsProc,
                     reinterpret_cast<LPARAM>(&winSearch));
+        g_lastScanHwnds = std::move(winSearch.foundHwnds);
     }
 
     const auto& app = apps[targetIdx];
@@ -1856,9 +1869,11 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
     if (meta.exePath.empty()) {
         meta.exePath = LookupAppPathsRegistry(app.exeName);
     }
-    HWND foundHwnd = winSearch.foundHwnds.count(targetKey)
-                         ? winSearch.foundHwnds[targetKey]
-                         : nullptr;
+    HWND foundHwnd = nullptr;
+    auto hwndIt = g_lastScanHwnds.find(targetKey);
+    if (hwndIt != g_lastScanHwnds.end() && IsWindow(hwndIt->second)) {
+        foundHwnd = hwndIt->second;
+    }
     UpdateAppMetadataCache(targetKey, app.exeName, meta.exePath, foundHwnd);
     return HasPendingVisibleAppMetadata(apps, startIndex, count);
 }
@@ -2064,6 +2079,7 @@ void OnTrackingTick(uint32_t elapsedSeconds) {
         g_selectedDayIndex = kTodayDayIndex;
         g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         LoadRecentHistoryTotals();
     }
 
@@ -3627,6 +3643,7 @@ void HideFlyout(bool fromDeactivate = false) {
         g_isDraggingChart = false;
         g_didDragChart = false;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
         }
@@ -4143,12 +4160,14 @@ void LoadModSettings() {
             g_selectedDayIndex = kTodayDayIndex;
             g_chartWindowStart = kDefaultChartWindowStart;
             g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
             LoadRecentHistoryTotals();
         }
     } else if (wasLoaded && oldHistoryDays != g_settings.historyDays) {
         g_selectedDayIndex = kTodayDayIndex;
         g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         LoadRecentHistoryTotals();
     }
     if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
@@ -4399,6 +4418,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_MOUSELEAVE:
             g_mouseTracking = false;
+            g_chartWheelAccum = 0;
             g_hoverFolderBtn = false;
             g_hoverTodayBtn = false;
             g_hoverChartPrevBtn = false;
@@ -4419,7 +4439,10 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
             if (g_historyWindowStartMin < kDefaultChartWindowStart &&
                 PointInRect(mx, my, g_chartCardRect)) {
-                if (SlideChartWindow(delta > 0 ? -1 : 1)) {
+                g_chartWheelAccum -= delta;
+                int steps = g_chartWheelAccum / WHEEL_DELTA;
+                g_chartWheelAccum %= WHEEL_DELTA;
+                if (steps != 0 && SlideChartWindow(steps)) {
                     InvalidateRect(hWnd, nullptr, FALSE);
                 }
                 return 0;
@@ -4445,9 +4468,13 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 ScreenToClient(hWnd, &pt);
                 float mx = static_cast<float>(pt.x) / g_flyoutDpiScale;
                 float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
-                if (PointInRect(mx, my, g_chartCardRect) &&
-                    SlideChartWindow(delta > 0 ? 1 : -1)) {
-                    InvalidateRect(hWnd, nullptr, FALSE);
+                if (PointInRect(mx, my, g_chartCardRect)) {
+                    g_chartWheelAccum += delta;
+                    int steps = g_chartWheelAccum / WHEEL_DELTA;
+                    g_chartWheelAccum %= WHEEL_DELTA;
+                    if (steps != 0 && SlideChartWindow(steps)) {
+                        InvalidateRect(hWnd, nullptr, FALSE);
+                    }
                 }
             }
             return 0;
