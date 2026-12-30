@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
+// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 5-week trends
 // @version         1.4
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
@@ -35,8 +35,8 @@ to yesterday, and which apps pull the most focus.
   up to 5 weeks (35 rolling days) of active history via the `<` / `>` arrows,
   horizontal drag, trackpad swipe, or mouse wheel, and click any day bar to
   inspect that day's full app breakdown.
-* **Real App Icons & Non-Blocking Startup:** Smoothly resolves app icons and
-  friendly names asynchronously, with aligned tabular timestamps, `<1%` tags,
+* **Real App Icons & Non-Blocking Startup:** Resolves app icons and
+  friendly names incrementally, with aligned tabular timestamps, `<1%` tags,
   mouse-wheel or click-and-drag scrolling, and hover tooltips for app open
   counts.
 * **Smart Away Detection:** Automatically pauses when you step away, lock your
@@ -56,7 +56,7 @@ to yesterday, and which apps pull the most focus.
 | **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
-| **Timezone** | `System` | Time zone used for midnight rollover, 7-day history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
+| **Timezone** | `System` | Time zone used for midnight rollover, history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
 | **History chart range** | `5 weeks / 35 days` | Show up to 5 weeks (35 rolling days) of active usage history with left/right sliding, or lock the chart to 7 days. |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
@@ -132,7 +132,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - monochrome: 'Monochrome Silver'
 - timezone: system
   $name: 'Timezone'
-  $description: 'Time zone used for daily rollover, 7-day dates, and timestamps (System follows Windows; changing the zone may switch to that day''s stats immediately).'
+  $description: 'Time zone used for daily rollover, history dates, and timestamps (System follows Windows; changing the zone may switch to that day''s stats immediately).'
   $options:
     - system: 'System Timezone (Default)'
     - UTC: 'UTC (UTC+00:00)'
