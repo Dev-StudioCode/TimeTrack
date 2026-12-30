@@ -149,6 +149,12 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - Korea Standard Time: 'Seoul, South Korea (UTC+09:00)'
     - AUS Eastern Standard Time: 'Sydney, Australia (AEST / AEDT)'
     - New Zealand Standard Time: 'Auckland, New Zealand (NZST / NZDT)'
+- historyRange: 5w
+  $name: 'History chart range'
+  $description: 'Show up to 5 weeks (35 rolling days) of active usage history so you can slide past the last 7 days, or lock the chart to 7 days.'
+  $options:
+    - 5w: '5 weeks / 35 days (Default)'
+    - 1w: '1 week / 7 days'
 */
 // ==/WindhawkModSettings==
 
@@ -405,6 +411,7 @@ struct ModSettings {
     IconStyle iconStyle = IconStyle::White;
     bool showTrayIcon = true;
     bool pinToTaskbar = true;
+    int historyDays = 35;
     std::wstring timezone = L"system";
 };
 
@@ -1290,9 +1297,8 @@ void LoadRecentHistoryTotals() {
 
     constexpr ULONGLONG kTicksPerDay = 86400ULL * 10000000ULL;
 
-    g_historyWindowStartMin = kDefaultChartWindowStart;
-    g_chartWindowStart = std::clamp(g_chartWindowStart, g_historyWindowStartMin,
-                                    kDefaultChartWindowStart);
+    int earliestUsed = kDefaultChartWindowStart;
+    bool allowMultiWeek = (g_settings.historyDays > kHistoryWindowDays);
 
     for (size_t i = 0; i < kMaxHistoryPastDays; ++i) {
         int daysAgo = kMaxHistoryPastDays - static_cast<int>(i);
@@ -1318,7 +1324,7 @@ void LoadRecentHistoryTotals() {
         day.fullLabel = fullBuf;
         day.totalSeconds = 0;
 
-        if (!g_storageReady || daysAgo > 6) {
+        if (!g_storageReady || (!allowMultiWeek && daysAgo > 6)) {
             continue;
         }
 
@@ -1332,8 +1338,16 @@ void LoadRecentHistoryTotals() {
             ParseUintFieldInRange(json, 0, limit,
                                   L"\"totalScreenTimeSeconds\":",
                                   day.totalSeconds);
+            if (allowMultiWeek && day.totalSeconds > 0 &&
+                static_cast<int>(i) < earliestUsed) {
+                earliestUsed = static_cast<int>(i);
+            }
         }
     }
+    g_historyWindowStartMin =
+        allowMultiWeek ? earliestUsed : kDefaultChartWindowStart;
+    g_chartWindowStart = std::clamp(g_chartWindowStart, g_historyWindowStartMin,
+                                    kDefaultChartWindowStart);
 }
 
 bool IsIgnoredExeName(const std::wstring& exeName);
@@ -3999,6 +4013,7 @@ void LoadModSettings() {
 
     bool oldPin = g_settings.pinToTaskbar;
     IconStyle oldIconStyle = g_settings.iconStyle;
+    int oldHistoryDays = g_settings.historyDays;
     std::wstring oldTimezone = g_settings.timezone;
 
     IconStyle iconStyle = IconStyle::White;
@@ -4015,6 +4030,13 @@ void LoadModSettings() {
     std::wstring newTimezone =
         (*tzSetting != L'\0') ? tzSetting.get() : L"system";
 
+    int historyDays = 35;
+    WindhawkUtils::StringSetting rangeSetting =
+        WindhawkUtils::StringSetting::make(L"historyRange");
+    if (_wcsicmp(rangeSetting, L"1w") == 0) {
+        historyDays = 7;
+    }
+
     bool wasLoaded = g_settingsLoaded;
     g_settingsLoaded = true;
     g_settings.idleThresholdSeconds = idleThreshold;
@@ -4024,6 +4046,7 @@ void LoadModSettings() {
     g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+    g_settings.historyDays = historyDays;
     g_settings.timezone = newTimezone;
     if (!wasLoaded ||
         _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
@@ -4034,6 +4057,11 @@ void LoadModSettings() {
             g_viewedDayStats = DailyStats{};
             LoadRecentHistoryTotals();
         }
+    } else if (wasLoaded && oldHistoryDays != g_settings.historyDays) {
+        g_selectedDayIndex = kTodayDayIndex;
+        g_chartWindowStart = kDefaultChartWindowStart;
+        g_viewedDayStats = DailyStats{};
+        LoadRecentHistoryTotals();
     }
     if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
         if (!g_settings.pinToTaskbar) {
