@@ -195,6 +195,7 @@ constexpr UINT kTrayIconId = 0x5454;
 
 constexpr UINT_PTR ID_MENU_OPEN_FOLDER = 2003;
 constexpr UINT_PTR ID_MENU_RESET_CONFIRM = 2004;
+constexpr UINT_PTR kTimerResolveMeta = 1;
 
 // Separate tray GUID isolates TimeTrack from Windhawk's own tray icon.
 constexpr GUID kTimeTrackTrayGuid = {
@@ -552,7 +553,9 @@ bool g_didDragScroll = false;
 float g_dragStartY = 0.0f;
 int g_dragStartOffset = 0;
 ULONGLONG g_lastDeactivateHideMs = 0;
+ULONGLONG g_lastProcessScanMs = 0;
 bool g_mouseTracking = false;
+bool g_metaResolveTimerActive = false;
 
 D2D1_RECT_F g_todayPillRect{};
 D2D1_RECT_F g_folderBtnRect{};
@@ -1390,10 +1393,6 @@ void ParseStatsJson(const std::wstring& json, DailyStats& stats) {
                 if (meta.exePath.empty() && !exePath.empty()) {
                     meta.exePath = exePath;
                 }
-                if (!meta.nameAttempted && !meta.exePath.empty()) {
-                    meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
-                    meta.nameAttempted = true;
-                }
             }
 
             curPos = objEnd + 1;
@@ -1585,8 +1584,12 @@ void UpdateAppMetadataCache(const std::wstring& key,
     if (meta.exePath.empty() && !exePath.empty()) {
         meta.exePath = exePath;
     }
+    bool pathValid =
+        !meta.exePath.empty() &&
+        GetFileAttributesW(meta.exePath.c_str()) != INVALID_FILE_ATTRIBUTES;
     if (!meta.nameAttempted && !meta.exePath.empty()) {
-        meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
+        meta.friendlyName = pathValid ? ReadExeFriendlyName(meta.exePath, exeName)
+                                      : StripExeExtension(exeName);
         meta.nameAttempted = true;
     } else if (meta.friendlyName.empty()) {
         meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
@@ -1603,14 +1606,14 @@ void UpdateAppMetadataCache(const std::wstring& key,
         meta.hwndIconAttempted = true;
         DWORD_PTR iconRes = 0;
         if (SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
+                                SMTO_ABORTIFHUNG, 25, &iconRes) &&
             iconRes) {
             meta.wicIcon =
                 ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
         }
         if (!meta.wicIcon &&
             SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
+                                SMTO_ABORTIFHUNG, 25, &iconRes) &&
             iconRes) {
             meta.wicIcon =
                 ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
@@ -1627,23 +1630,25 @@ void UpdateAppMetadataCache(const std::wstring& key,
         }
     }
 
-    // 2. Fallback to executable shell icon / PE resource icon.
+    // 2. Fallback to executable PE / shell icon only when the file exists.
     if (!meta.wicIcon && !meta.exePath.empty() && !meta.pathIconAttempted) {
         meta.pathIconAttempted = true;
-        SHFILEINFOW sfi{};
-        if (SHGetFileInfoW(meta.exePath.c_str(), 0, &sfi, sizeof(sfi),
-                           SHGFI_ICON | SHGFI_LARGEICON) &&
-            sfi.hIcon) {
-            meta.wicIcon = ConvertHiconToWicBitmap(sfi.hIcon);
-            DestroyIcon(sfi.hIcon);
-        }
-        if (!meta.wicIcon) {
+        if (pathValid) {
             HICON hLarge = nullptr;
             if (ExtractIconExW(meta.exePath.c_str(), 0, &hLarge, nullptr, 1) >
                     0 &&
                 hLarge) {
                 meta.wicIcon = ConvertHiconToWicBitmap(hLarge);
                 DestroyIcon(hLarge);
+            }
+            if (!meta.wicIcon) {
+                SHFILEINFOW sfi{};
+                if (SHGetFileInfoW(meta.exePath.c_str(), 0, &sfi, sizeof(sfi),
+                                   SHGFI_ICON | SHGFI_LARGEICON) &&
+                    sfi.hIcon) {
+                    meta.wicIcon = ConvertHiconToWicBitmap(sfi.hIcon);
+                    DestroyIcon(sfi.hIcon);
+                }
             }
         }
     }
@@ -1708,10 +1713,46 @@ BOOL CALLBACK EnumMissingIconWindowsProc(HWND hwnd, LPARAM lParam) {
                                                                     : FALSE;
 }
 
-void ResolveMissingVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
-                                      int startIndex,
-                                      int count) {
+bool AppNeedsMetadataResolve(const AppUsageRecord& app) {
+    std::wstring key = ToLowerAscii(app.exeName);
+    auto it = g_appMetaCache.find(key);
+    if (it == g_appMetaCache.end()) {
+        return true;
+    }
+    const AppDisplayMeta& meta = it->second;
+    std::wstring path = meta.exePath.empty() ? app.exePath : meta.exePath;
+    if (!meta.pidScanAttempted) {
+        return true;
+    }
+    if (!path.empty() && !meta.nameAttempted) {
+        return true;
+    }
+    if (!meta.wicIcon && !path.empty() && !meta.pathIconAttempted &&
+        g_appMetaCache.size() <= kMaxCachedIcons) {
+        return true;
+    }
+    return false;
+}
+
+bool HasPendingVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
+                                  int startIndex,
+                                  int count) {
+    for (int r = 0; r < count; ++r) {
+        int idx = startIndex + r;
+        if (idx >= 0 && idx < static_cast<int>(apps.size()) &&
+            AppNeedsMetadataResolve(apps[static_cast<size_t>(idx)])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
+                                   int startIndex,
+                                   int count) {
     std::unordered_map<std::wstring, size_t> needPathOrIcon;
+    std::wstring targetKey;
+    size_t targetIdx = 0;
     for (int r = 0; r < count; ++r) {
         int idx = startIndex + r;
         if (idx < 0 || idx >= static_cast<int>(apps.size())) {
@@ -1723,27 +1764,24 @@ void ResolveMissingVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
         if (meta.exePath.empty() && !app.exePath.empty()) {
             meta.exePath = app.exePath;
         }
-        if (!meta.wicIcon &&
-            (!meta.pidScanAttempted || (!meta.exePath.empty() && !meta.pathIconAttempted))) {
+        if (AppNeedsMetadataResolve(app)) {
             needPathOrIcon[key] = static_cast<size_t>(idx);
+            if (targetKey.empty()) {
+                targetKey = key;
+                targetIdx = static_cast<size_t>(idx);
+            }
         }
     }
-    if (needPathOrIcon.empty()) {
-        return;
+    if (targetKey.empty()) {
+        return false;
     }
 
-    // Check running processes if any visible item lacks exePath or window icon.
-    bool anyNeedsScan = false;
-    for (const auto& pair : needPathOrIcon) {
-        const auto& meta = g_appMetaCache[pair.first];
-        if (!meta.pidScanAttempted) {
-            anyNeedsScan = true;
-            break;
-        }
-    }
-
+    // Throttle expensive system-wide process/window scans across clicks/scrolls.
     VisibleWindowSearch winSearch{&needPathOrIcon, {}};
-    if (anyNeedsScan) {
+    ULONGLONG nowMs = GetTickCount64();
+    if (!g_appMetaCache[targetKey].pidScanAttempted &&
+        (g_lastProcessScanMs == 0 || nowMs - g_lastProcessScanMs >= 10000)) {
+        g_lastProcessScanMs = nowMs;
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W pe{};
@@ -1772,19 +1810,17 @@ void ResolveMissingVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
                     reinterpret_cast<LPARAM>(&winSearch));
     }
 
-    for (const auto& pair : needPathOrIcon) {
-        const auto& app = apps[pair.second];
-        auto& meta = g_appMetaCache[pair.first];
-        meta.pidScanAttempted = true;
-        if (meta.exePath.empty()) {
-            meta.exePath = LookupAppPathsRegistry(app.exeName);
-        }
-        HWND foundHwnd = winSearch.foundHwnds.count(pair.first)
-                             ? winSearch.foundHwnds[pair.first]
-                             : nullptr;
-        UpdateAppMetadataCache(pair.first, app.exeName, meta.exePath,
-                               foundHwnd);
+    const auto& app = apps[targetIdx];
+    auto& meta = g_appMetaCache[targetKey];
+    meta.pidScanAttempted = true;
+    if (meta.exePath.empty()) {
+        meta.exePath = LookupAppPathsRegistry(app.exeName);
     }
+    HWND foundHwnd = winSearch.foundHwnds.count(targetKey)
+                         ? winSearch.foundHwnds[targetKey]
+                         : nullptr;
+    UpdateAppMetadataCache(targetKey, app.exeName, meta.exePath, foundHwnd);
+    return HasPendingVisibleAppMetadata(apps, startIndex, count);
 }
 
 std::wstring GetFriendlyAppName(const std::wstring& exeName) {
@@ -2575,9 +2611,12 @@ void RenderFlyout(HWND hwnd) {
     g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
     int visibleRowsPre = (std::min)(
         kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
-    if (!sortedApps.empty()) {
-        ResolveMissingVisibleAppMetadata(sortedApps, g_appScrollOffset,
-                                         visibleRowsPre);
+    if (!sortedApps.empty() && !g_metaResolveTimerActive &&
+        HasPendingVisibleAppMetadata(sortedApps, g_appScrollOffset,
+                                     visibleRowsPre)) {
+        if (SetTimer(hwnd, kTimerResolveMeta, 25, nullptr) != 0) {
+            g_metaResolveTimerActive = true;
+        }
     }
 
     if (!g_renderTarget) {
@@ -3450,6 +3489,10 @@ void HideFlyout(bool fromDeactivate = false) {
         g_isDraggingApps = false;
     }
     if (g_flyoutHwnd && g_flyoutVisible) {
+        if (g_metaResolveTimerActive) {
+            KillTimer(g_flyoutHwnd, kTimerResolveMeta);
+            g_metaResolveTimerActive = false;
+        }
         ShowWindow(g_flyoutHwnd, SW_HIDE);
         g_flyoutVisible = false;
         g_selectedDayIndex = 6;
@@ -3992,6 +4035,27 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_ERASEBKGND:
             return 1;
+
+        case WM_TIMER:
+            if (wParam == kTimerResolveMeta) {
+                KillTimer(hWnd, kTimerResolveMeta);
+                g_metaResolveTimerActive = false;
+                if (g_flyoutVisible) {
+                    auto sortedApps = GetSortedDisplayedApps();
+                    int visibleRows = (std::min)(
+                        kMaxVisibleAppRows,
+                        static_cast<int>(
+                            (std::max)(size_t{1}, sortedApps.size())));
+                    bool morePending = ResolveNextVisibleAppMetadata(
+                        sortedApps, g_appScrollOffset, visibleRows);
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                    if (morePending &&
+                        SetTimer(hWnd, kTimerResolveMeta, 25, nullptr) != 0) {
+                        g_metaResolveTimerActive = true;
+                    }
+                }
+            }
+            return 0;
 
         case WM_ACTIVATE:
             if (LOWORD(wParam) == WA_INACTIVE) {
