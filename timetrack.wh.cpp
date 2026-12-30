@@ -466,8 +466,16 @@ struct ThemePalette {
 // ---------------------------------------------------------------------------
 ModSettings g_settings;
 DailyStats g_dailyStats;
+constexpr int kHistoryWindowDays = 7;
+constexpr int kMaxHistoryPastDays = 34;  // 34 past days + Today = 35 days (5 weeks)
+constexpr int kTodayDayIndex = kMaxHistoryPastDays;
+constexpr int kDefaultChartWindowStart =
+    kMaxHistoryPastDays - (kHistoryWindowDays - 1);
+
 DailyStats g_viewedDayStats;
-std::array<DaySummary, 6> g_past6Days;
+std::array<DaySummary, kMaxHistoryPastDays> g_pastDays;
+int g_historyWindowStartMin = kDefaultChartWindowStart;
+int g_chartWindowStart = kDefaultChartWindowStart;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
 std::unordered_map<std::wstring, AppDisplayMeta> g_appMetaCache;
@@ -541,7 +549,7 @@ UINT g_textFormatsDpi = 0;
 float g_flyoutDpiScale = 1.0f;
 bool g_flyoutVisible = false;
 int g_appScrollOffset = 0;
-int g_selectedDayIndex = 6;  // 0..5 = g_past6Days, 6 = today
+int g_selectedDayIndex = kTodayDayIndex;  // 0..33 = g_pastDays, 34 = today
 int g_hoveredBarIndex = -1;
 int g_hoveredAppRow = -1;
 bool g_hoverTodayBtn = false;
@@ -1282,8 +1290,12 @@ void LoadRecentHistoryTotals() {
 
     constexpr ULONGLONG kTicksPerDay = 86400ULL * 10000000ULL;
 
-    for (size_t i = 0; i < 6; ++i) {
-        int daysAgo = 6 - static_cast<int>(i);
+    g_historyWindowStartMin = kDefaultChartWindowStart;
+    g_chartWindowStart = std::clamp(g_chartWindowStart, g_historyWindowStartMin,
+                                    kDefaultChartWindowStart);
+
+    for (size_t i = 0; i < kMaxHistoryPastDays; ++i) {
+        int daysAgo = kMaxHistoryPastDays - static_cast<int>(i);
         ULARGE_INTEGER pastUl = nowUl;
         pastUl.QuadPart -= static_cast<ULONGLONG>(daysAgo) * kTicksPerDay;
 
@@ -1294,7 +1306,7 @@ void LoadRecentHistoryTotals() {
         SYSTEMTIME pastSt{};
         FileTimeToSystemTime(&pastFt, &pastSt);
 
-        DaySummary& day = g_past6Days[i];
+        DaySummary& day = g_pastDays[i];
         day.dateString = FormatDateString(pastSt);
         int dow = (pastSt.wDayOfWeek <= 6) ? pastSt.wDayOfWeek : 0;
         day.shortLabel = kDayLetters[dow];
@@ -1306,7 +1318,7 @@ void LoadRecentHistoryTotals() {
         day.fullLabel = fullBuf;
         day.totalSeconds = 0;
 
-        if (!g_storageReady) {
+        if (!g_storageReady || daysAgo > 6) {
             continue;
         }
 
@@ -2021,7 +2033,8 @@ void OnTrackingTick(uint32_t elapsedSeconds) {
             SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
         }
         g_statsDirty = false;
-        g_selectedDayIndex = 6;
+        g_selectedDayIndex = kTodayDayIndex;
+        g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
         LoadRecentHistoryTotals();
     }
@@ -2535,8 +2548,20 @@ void DrawHeaderIcons(ID2D1RenderTarget* rt,
     SafeRelease(iconBrush);
 }
 
+DaySummary GetDaySummary(int dayIdx) {
+    if (dayIdx >= 0 && dayIdx < kMaxHistoryPastDays) {
+        return g_pastDays[static_cast<size_t>(dayIdx)];
+    }
+    DaySummary today;
+    today.dateString = g_dailyStats.dateString;
+    today.shortLabel = L"Today";
+    today.fullLabel = L"Today";
+    today.totalSeconds = g_dailyStats.totalScreenTimeSeconds;
+    return today;
+}
+
 const DailyStats& GetDisplayedStats() {
-    return (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6)
+    return (g_selectedDayIndex >= 0 && g_selectedDayIndex < kTodayDayIndex)
                ? g_viewedDayStats
                : g_dailyStats;
 }
@@ -2670,22 +2695,23 @@ void RenderFlyout(HWND hwnd) {
     const float contentWidth = kFlyoutWidthDip - kOuterPadDip * 2.0f;
     float y = kOuterPadDip;
 
-    std::array<DaySummary, 7> week;
-    for (size_t i = 0; i < 6; ++i) {
-        week[i] = g_past6Days[i];
+    int windowStart = std::clamp(g_chartWindowStart, g_historyWindowStartMin,
+                                 kDefaultChartWindowStart);
+    g_chartWindowStart = windowStart;
+
+    std::array<DaySummary, kHistoryWindowDays> week;
+    for (size_t i = 0; i < kHistoryWindowDays; ++i) {
+        week[i] = GetDaySummary(windowStart + static_cast<int>(i));
     }
-    week[6].dateString = g_dailyStats.dateString;
-    week[6].shortLabel = L"Today";
-    week[6].fullLabel = L"Today";
-    week[6].totalSeconds = g_dailyStats.totalScreenTimeSeconds;
 
     int selectedIdx =
-        (g_selectedDayIndex >= 0 && g_selectedDayIndex <= 6) ? g_selectedDayIndex
-                                                             : 6;
-    bool isPastDay = (selectedIdx < 6);
+        (g_selectedDayIndex >= 0 && g_selectedDayIndex <= kTodayDayIndex)
+            ? g_selectedDayIndex
+            : kTodayDayIndex;
+    bool isPastDay = (selectedIdx < kTodayDayIndex);
+    DaySummary selectedDaySummary = GetDaySummary(selectedIdx);
     const DailyStats& activeStats = GetDisplayedStats();
-    std::wstring upperSelectedDay =
-        week[static_cast<size_t>(selectedIdx)].fullLabel;
+    std::wstring upperSelectedDay = selectedDaySummary.fullLabel;
     for (WCHAR& ch : upperSelectedDay) {
         ch = static_cast<WCHAR>(std::towupper(ch));
     }
@@ -2963,8 +2989,7 @@ void RenderFlyout(HWND hwnd) {
                                                         : L"unlocks");
 
         uint32_t prevSec =
-            (selectedIdx > 0) ? week[static_cast<size_t>(selectedIdx - 1)].totalSeconds
-                              : 0;
+            (selectedIdx > 0) ? GetDaySummary(selectedIdx - 1).totalSeconds : 0;
         std::wstring deltaText =
             (selectedIdx == 0) ? L"History view" : L"No prior day";
         D2D1_COLOR_F deltaColor = pal.textMuted;
@@ -3048,9 +3073,8 @@ void RenderFlyout(HWND hwnd) {
                 hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
             chartRightColor = pal.accentMint;
         } else if (isPastDay) {
-            const auto& sd = week[static_cast<size_t>(selectedIdx)];
-            chartRightLabel =
-                sd.fullLabel + L": " + FormatDuration(sd.totalSeconds);
+            chartRightLabel = selectedDaySummary.fullLabel + L": " +
+                              FormatDuration(selectedDaySummary.totalSeconds);
             chartRightColor = pal.accentMint;
         } else {
             chartRightLabel = L"7d avg: " + FormatDuration(avgSec);
@@ -3106,11 +3130,13 @@ void RenderFlyout(HWND hwnd) {
             }
         }
 
-        for (size_t i = 0; i < 7; ++i) {
+        for (size_t i = 0; i < kHistoryWindowDays; ++i) {
             float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
             float barLeft = cx - barWidth * 0.5f;
             float barRight = cx + barWidth * 0.5f;
-            bool isSelected = (static_cast<int>(i) == selectedIdx);
+            int barDayIdx = windowStart + static_cast<int>(i);
+            bool isSelected = (barDayIdx == selectedIdx);
+            bool isBarToday = (barDayIdx == kTodayDayIndex);
             bool isHovered = (g_hoveredBarIndex == static_cast<int>(i));
 
             float ratio =
@@ -3124,7 +3150,8 @@ void RenderFlyout(HWND hwnd) {
             D2D1_COLOR_F barColor = pal.barMuted;
             bool useSelectedGrad = false;
             if (isSelected) {
-                if (i == 6 && goalSec > 0 && week[i].totalSeconds >= goalSec) {
+                if (isBarToday && goalSec > 0 &&
+                    week[i].totalSeconds >= goalSec) {
                     barColor = pal.coral;
                 } else if (week[i].totalSeconds > 0) {
                     useSelectedGrad = true;
@@ -3133,7 +3160,7 @@ void RenderFlyout(HWND hwnd) {
                 }
             } else if (isHovered) {
                 barColor = pal.accentPrimary;
-            } else if (i == 6 && week[i].totalSeconds > 0) {
+            } else if (isBarToday && week[i].totalSeconds > 0) {
                 barColor = pal.accentForest;
             } else if (week[i].totalSeconds == 0) {
                 barColor = pal.trackBg;
@@ -3158,7 +3185,7 @@ void RenderFlyout(HWND hwnd) {
             D2D1_COLOR_F dayTextColor =
                 (isSelected || isHovered)
                     ? pal.accentMint
-                    : ((i == 6) ? pal.textPrimary : pal.textMuted);
+                    : (isBarToday ? pal.textPrimary : pal.textMuted);
             DrawTextBox(g_renderTarget, week[i].shortLabel, g_fmtCenterSmall,
                         D2D1_RECT_F{barLeft - 6.0f, plotBottom + 4.0f,
                                     barRight + 6.0f, chartCard.bottom - 6.0f},
@@ -3495,7 +3522,8 @@ void HideFlyout(bool fromDeactivate = false) {
         }
         ShowWindow(g_flyoutHwnd, SW_HIDE);
         g_flyoutVisible = false;
-        g_selectedDayIndex = 6;
+        g_selectedDayIndex = kTodayDayIndex;
+        g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
@@ -3512,12 +3540,14 @@ void ToggleFlyout() {
     }
 }
 
-void SelectDayBar(int barIdx) {
-    if (barIdx < 0 || barIdx > 6) {
+void SelectDayBar(int dayIdx) {
+    if (dayIdx < 0 || dayIdx > kTodayDayIndex) {
         return;
     }
-    int nextIdx = (barIdx == g_selectedDayIndex && barIdx < 6) ? 6 : barIdx;
-    if (nextIdx == g_selectedDayIndex && nextIdx == 6) {
+    int nextIdx = (dayIdx == g_selectedDayIndex && dayIdx < kTodayDayIndex)
+                      ? kTodayDayIndex
+                      : dayIdx;
+    if (nextIdx == g_selectedDayIndex && nextIdx == kTodayDayIndex) {
         return;
     }
 
@@ -3526,8 +3556,8 @@ void SelectDayBar(int barIdx) {
     g_hoveredAppRow = -1;
     g_viewedDayStats = DailyStats{};
     g_viewedDayStats.unlockCount = 0;
-    if (nextIdx < 6) {
-        const DaySummary& day = g_past6Days[static_cast<size_t>(nextIdx)];
+    if (nextIdx < kTodayDayIndex) {
+        const DaySummary& day = g_pastDays[static_cast<size_t>(nextIdx)];
         g_viewedDayStats.dateString = day.dateString;
         if (g_storageReady && !day.dateString.empty()) {
             std::wstring path =
@@ -3918,7 +3948,8 @@ void ResetTodayStats() {
     g_currentActiveAppKey.clear();
     g_currentActiveAppDisplay.clear();
     g_appScrollOffset = 0;
-    g_selectedDayIndex = 6;
+    g_selectedDayIndex = kTodayDayIndex;
+    g_chartWindowStart = kDefaultChartWindowStart;
     g_viewedDayStats = DailyStats{};
     g_statsDirty = true;
     FlushTodayStatsToFile();
@@ -3998,7 +4029,8 @@ void LoadModSettings() {
         _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
         ResolveCustomTimeZone(g_settings.timezone.c_str());
         if (wasLoaded) {
-            g_selectedDayIndex = 6;
+            g_selectedDayIndex = kTodayDayIndex;
+            g_chartWindowStart = kDefaultChartWindowStart;
             g_viewedDayStats = DailyStats{};
             LoadRecentHistoryTotals();
         }
@@ -4154,7 +4186,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             g_hoverFolderBtn =
                 g_storageReady && PointInRect(mx, my, g_folderBtnRect);
             g_hoverTodayBtn =
-                (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6) &&
+                (g_selectedDayIndex >= 0 && g_selectedDayIndex < kTodayDayIndex) &&
                 PointInRect(mx, my, g_todayPillRect);
             g_hoverGuideNextBtn =
                 (g_onboardingStep == 1 || g_onboardingStep == 2) &&
@@ -4239,9 +4271,10 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 HideFlyout();
                 ShellExecuteW(nullptr, L"open", g_storageDirectory.c_str(),
                               nullptr, nullptr, SW_SHOWNORMAL);
-            } else if (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6 &&
+            } else if (g_selectedDayIndex >= 0 &&
+                       g_selectedDayIndex < kTodayDayIndex &&
                        PointInRect(mx, my, g_todayPillRect)) {
-                SelectDayBar(6);
+                SelectDayBar(kTodayDayIndex);
             } else if ((g_onboardingStep == 1 || g_onboardingStep == 2) &&
                        PointInRect(mx, my, g_guideNextBtnRect)) {
                 if (g_onboardingStep == 1) {
@@ -4258,10 +4291,10 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 SaveOnboardingDone();
                 PositionAndShowFlyout();
             } else {
-                for (int i = 0; i < 7; ++i) {
+                for (int i = 0; i < kHistoryWindowDays; ++i) {
                     if (PointInRect(mx, my,
                                     g_chartBarRects[static_cast<size_t>(i)])) {
-                        SelectDayBar(i);
+                        SelectDayBar(g_chartWindowStart + i);
                         break;
                     }
                 }
