@@ -589,8 +589,10 @@ D2D1_RECT_F g_chartNextBtnRect{};
 D2D1_RECT_F g_appsListRect{};
 D2D1_RECT_F g_guideNextBtnRect{};
 D2D1_RECT_F g_guideSkipBtnRect{};
-std::array<D2D1_RECT_F, 7> g_chartBarRects{};
+std::array<D2D1_RECT_F, kHistoryWindowDays> g_chartBarRects{};
 int g_visibleAppRowsRendered = 0;
+float g_chartSlotWidth = 46.0f;
+int g_chartWheelAccum = 0;
 
 // ---------------------------------------------------------------------------
 // Utility Helpers
@@ -2822,7 +2824,9 @@ void RenderFlyout(HWND hwnd) {
         const WCHAR* stepBody =
             isStepOne
                 ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Click bars or slide chart for 5-week history. Right-click icon to reset.";
+                : ((g_settings.historyDays > kHistoryWindowDays)
+                       ? L"Click bars or slide chart for 5-week history. Right-click icon to reset."
+                       : L"Click any day bar to view history. Right-click icon to reset.");
 
         float btnW = 54.0f;
         float btnRight = guideCard.right - 12.0f;
@@ -3014,12 +3018,14 @@ void RenderFlyout(HWND hwnd) {
                          (activeStats.unlockCount == 1) ? L"unlock"
                                                         : L"unlocks");
 
-        uint32_t prevSec =
-            (selectedIdx > 0) ? GetDaySummary(selectedIdx - 1).totalSeconds : 0;
-        std::wstring deltaText =
-            (selectedIdx == 0) ? L"History view" : L"No prior day";
+        uint32_t prevSec = (selectedIdx > g_historyWindowStartMin)
+                               ? GetDaySummary(selectedIdx - 1).totalSeconds
+                               : 0;
+        std::wstring deltaText = (selectedIdx <= g_historyWindowStartMin)
+                                     ? L"History view"
+                                     : L"No prior day";
         D2D1_COLOR_F deltaColor = pal.textMuted;
-        if (selectedIdx > 0 && prevSec > 0) {
+        if (selectedIdx > g_historyWindowStartMin && prevSec > 0) {
             const WCHAR* deltaSuffix = isPastDay ? L" vs prev" : L" vs yday";
             if (totalSec <= prevSec) {
                 uint32_t diff = prevSec - totalSec;
@@ -3154,7 +3160,7 @@ void RenderFlyout(HWND hwnd) {
 
         std::wstring chartRightLabel;
         D2D1_COLOR_F chartRightColor = pal.textSecondary;
-        if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < 7) {
+        if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < kHistoryWindowDays) {
             const auto& hd = week[static_cast<size_t>(g_hoveredBarIndex)];
             chartRightLabel =
                 hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
@@ -3177,10 +3183,12 @@ void RenderFlyout(HWND hwnd) {
         float plotTop = chartCard.top + 34.0f;
         float plotBottom = chartCard.bottom - 26.0f;
         float plotHeight = plotBottom - plotTop;
-        float slotWidth = (plotRight - plotLeft) / 7.0f;
+        float slotWidth =
+            (plotRight - plotLeft) / static_cast<float>(kHistoryWindowDays);
+        g_chartSlotWidth = slotWidth;
         float barWidth = 26.0f;
 
-        for (size_t i = 0; i < 7; ++i) {
+        for (size_t i = 0; i < kHistoryWindowDays; ++i) {
             float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
             float barLeft = cx - barWidth * 0.5f;
             float barRight = cx + barWidth * 0.5f;
@@ -3334,8 +3342,7 @@ void RenderFlyout(HWND hwnd) {
         if (sortedApps.empty()) {
             std::wstring emptyMsg =
                 isPastDay ? (L"No activity recorded for " +
-                             week[static_cast<size_t>(selectedIdx)].fullLabel +
-                             L".")
+                             selectedDaySummary.fullLabel + L".")
                           : std::wstring(
                                 L"Use any application to start building "
                                 L"today's breakdown.");
@@ -3598,10 +3605,14 @@ void PositionAndShowFlyout() {
 }
 
 void HideFlyout(bool fromDeactivate = false) {
-    if (g_isDraggingApps) {
+    if (g_isDraggingApps || g_isDraggingChart) {
         ReleaseCapture();
         g_isDraggingApps = false;
+        g_isDraggingChart = false;
     }
+    g_didDragScroll = false;
+    g_didDragChart = false;
+    g_chartWheelAccum = 0;
     if (g_flyoutHwnd && g_flyoutVisible) {
         if (g_metaResolveTimerActive) {
             KillTimer(g_flyoutHwnd, kTimerResolveMeta);
@@ -4317,7 +4328,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 if (std::fabs(dx) > 4.0f) {
                     g_didDragChart = true;
                     SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
-                    int dayDelta = static_cast<int>(std::lround(-dx / 42.0f));
+                    int dayDelta = static_cast<int>(
+                        std::lround(-dx / g_chartSlotWidth));
                     int nextStart = std::clamp(
                         g_chartDragStartWindow + dayDelta,
                         g_historyWindowStartMin, kDefaultChartWindowStart);
@@ -4356,7 +4368,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                                   PointInRect(mx, my, g_guideSkipBtnRect);
 
             g_hoveredBarIndex = -1;
-            for (int i = 0; i < 7; ++i) {
+            for (int i = 0; i < kHistoryWindowDays; ++i) {
                 if (PointInRect(mx, my, g_chartBarRects[static_cast<size_t>(i)])) {
                     g_hoveredBarIndex = i;
                     break;
