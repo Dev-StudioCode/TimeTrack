@@ -561,12 +561,18 @@ int g_hoveredBarIndex = -1;
 int g_hoveredAppRow = -1;
 bool g_hoverTodayBtn = false;
 bool g_hoverFolderBtn = false;
+bool g_hoverChartPrevBtn = false;
+bool g_hoverChartNextBtn = false;
 bool g_hoverGuideNextBtn = false;
 bool g_hoverGuideSkipBtn = false;
 bool g_isDraggingApps = false;
 bool g_didDragScroll = false;
 float g_dragStartY = 0.0f;
 int g_dragStartOffset = 0;
+bool g_isDraggingChart = false;
+bool g_didDragChart = false;
+float g_chartDragStartX = 0.0f;
+int g_chartDragStartWindow = kDefaultChartWindowStart;
 ULONGLONG g_lastDeactivateHideMs = 0;
 ULONGLONG g_lastProcessScanMs = 0;
 bool g_mouseTracking = false;
@@ -574,6 +580,9 @@ bool g_metaResolveTimerActive = false;
 
 D2D1_RECT_F g_todayPillRect{};
 D2D1_RECT_F g_folderBtnRect{};
+D2D1_RECT_F g_chartCardRect{};
+D2D1_RECT_F g_chartPrevBtnRect{};
+D2D1_RECT_F g_chartNextBtnRect{};
 D2D1_RECT_F g_appsListRect{};
 D2D1_RECT_F g_guideNextBtnRect{};
 D2D1_RECT_F g_guideSkipBtnRect{};
@@ -2810,7 +2819,7 @@ void RenderFlyout(HWND hwnd) {
         const WCHAR* stepBody =
             isStepOne
                 ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Click any day bar to view history. Right-click icon to reset.";
+                : L"Click bars or slide chart for 5-week history. Right-click icon to reset.";
 
         float btnW = 54.0f;
         float btnRight = guideCard.right - 12.0f;
@@ -3053,10 +3062,11 @@ void RenderFlyout(HWND hwnd) {
 
     y += kHeroCardHeightDip + kCardGapDip;
 
-    // 4. Last 7 Days Bar Chart Card
+    // 4. Last 7 Days / Sliding History Bar Chart Card
     {
         D2D1_RECT_F chartCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
                               y + kChartCardHeightDip};
+        g_chartCardRect = chartCard;
         drawCard(chartCard, g_onboardingStep == 2);
 
         uint32_t sumSec = 0;
@@ -3071,13 +3081,73 @@ void RenderFlyout(HWND hwnd) {
             sumSec += d.totalSeconds;
             maxSec = (std::max)(maxSec, d.totalSeconds);
         }
-        uint32_t avgSec = sumSec / 7;
+        uint32_t avgSec = sumSec / kHistoryWindowDays;
 
-        DrawTextBox(g_renderTarget, L"LAST 7 DAYS", g_fmtSection,
+        bool canSlideChart =
+            (g_historyWindowStartMin < kDefaultChartWindowStart);
+        std::wstring chartTitle = L"LAST 7 DAYS";
+        if (windowStart < kDefaultChartWindowStart) {
+            auto extractMd = [](const std::wstring& full) {
+                size_t sp = full.find(L' ');
+                return (sp != std::wstring::npos && sp + 1 < full.size())
+                           ? full.substr(sp + 1)
+                           : full;
+            };
+            chartTitle = extractMd(week[0].fullLabel) + L" - " +
+                         extractMd(week[kHistoryWindowDays - 1].fullLabel);
+        }
+        DrawTextBox(g_renderTarget, chartTitle, g_fmtSection,
                     D2D1_RECT_F{chartCard.left + kCardPadDip,
                                 chartCard.top + 10.0f,
-                                chartCard.left + 140.0f, chartCard.top + 26.0f},
-                    pal.textMuted);
+                                chartCard.left + 114.0f, chartCard.top + 26.0f},
+                    (windowStart < kDefaultChartWindowStart) ? pal.accentMint
+                                                             : pal.textMuted);
+
+        float rightLabelLeft = chartCard.left + 130.0f;
+        if (canSlideChart) {
+            bool canPrev = (windowStart > g_historyWindowStartMin);
+            bool canNext = (windowStart < kDefaultChartWindowStart);
+            float navLeft = chartCard.left + kCardPadDip + 86.0f;
+            g_chartPrevBtnRect =
+                D2D1_RECT_F{navLeft, chartCard.top + 9.0f, navLeft + 18.0f,
+                            chartCard.top + 25.0f};
+            g_chartNextBtnRect =
+                D2D1_RECT_F{navLeft + 22.0f, chartCard.top + 9.0f,
+                            navLeft + 40.0f, chartCard.top + 25.0f};
+            rightLabelLeft = g_chartNextBtnRect.right + 6.0f;
+
+            auto drawNavChevron = [&](const D2D1_RECT_F& r, bool isPrev,
+                                      bool enabled, bool hovered) {
+                D2D1_COLOR_F bg =
+                    (enabled && hovered) ? pal.hoverBg : pal.trackBg;
+                fillRR(r, 4.0f, bg);
+                if (enabled && hovered) {
+                    drawRR(r, 4.0f, pal.accentForest, 1.0f);
+                }
+                D2D1_COLOR_F fg =
+                    !enabled ? pal.textMuted
+                             : (hovered ? pal.accentMint : pal.textSecondary);
+                if (!enabled) {
+                    fg.a *= 0.4f;
+                }
+                solid->SetColor(fg);
+                float cx = (r.left + r.right) * 0.5f;
+                float cy = (r.top + r.bottom) * 0.5f;
+                float dir = isPrev ? 1.0f : -1.0f;
+                D2D1_POINT_2F p1{cx + 1.8f * dir, cy - 3.2f};
+                D2D1_POINT_2F p2{cx - 1.8f * dir, cy};
+                D2D1_POINT_2F p3{cx + 1.8f * dir, cy + 3.2f};
+                g_renderTarget->DrawLine(p1, p2, solid, 1.4f);
+                g_renderTarget->DrawLine(p2, p3, solid, 1.4f);
+            };
+            drawNavChevron(g_chartPrevBtnRect, true, canPrev,
+                           g_hoverChartPrevBtn);
+            drawNavChevron(g_chartNextBtnRect, false, canNext,
+                           g_hoverChartNextBtn);
+        } else {
+            g_chartPrevBtnRect = D2D1_RECT_F{};
+            g_chartNextBtnRect = D2D1_RECT_F{};
+        }
 
         std::wstring chartRightLabel;
         D2D1_COLOR_F chartRightColor = pal.textSecondary;
@@ -3094,7 +3164,7 @@ void RenderFlyout(HWND hwnd) {
             chartRightLabel = L"7d avg: " + FormatDuration(avgSec);
         }
         DrawTextBox(g_renderTarget, chartRightLabel, g_fmtSmallRight,
-                    D2D1_RECT_F{chartCard.left + 130.0f, chartCard.top + 10.0f,
+                    D2D1_RECT_F{rightLabelLeft, chartCard.top + 10.0f,
                                 chartCard.right - kCardPadDip,
                                 chartCard.top + 26.0f},
                     chartRightColor);
@@ -3538,6 +3608,10 @@ void HideFlyout(bool fromDeactivate = false) {
         g_flyoutVisible = false;
         g_selectedDayIndex = kTodayDayIndex;
         g_chartWindowStart = kDefaultChartWindowStart;
+        g_hoverChartPrevBtn = false;
+        g_hoverChartNextBtn = false;
+        g_isDraggingChart = false;
+        g_didDragChart = false;
         g_viewedDayStats = DailyStats{};
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
@@ -4080,6 +4154,20 @@ void LoadModSettings() {
 // ---------------------------------------------------------------------------
 // Flyout & Tray Window Procedures
 // ---------------------------------------------------------------------------
+bool SlideChartWindow(int deltaDays) {
+    if (g_historyWindowStartMin >= kDefaultChartWindowStart) {
+        return false;
+    }
+    int nextStart = std::clamp(g_chartWindowStart + deltaDays,
+                               g_historyWindowStartMin,
+                               kDefaultChartWindowStart);
+    if (nextStart == g_chartWindowStart) {
+        return false;
+    }
+    g_chartWindowStart = nextStart;
+    return true;
+}
+
 LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                                UINT uMsg,
                                WPARAM wParam,
@@ -4135,9 +4223,17 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                     SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
                     return TRUE;
                 }
+                if (g_isDraggingChart && g_didDragChart) {
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                    return TRUE;
+                }
+                bool canPrev = (g_hoverChartPrevBtn &&
+                                g_chartWindowStart > g_historyWindowStartMin);
+                bool canNext = (g_hoverChartNextBtn &&
+                                g_chartWindowStart < kDefaultChartWindowStart);
                 bool hand = g_hoverFolderBtn || g_hoverTodayBtn ||
                             g_hoveredBarIndex >= 0 || g_hoverGuideNextBtn ||
-                            g_hoverGuideSkipBtn;
+                            g_hoverGuideSkipBtn || canPrev || canNext;
                 SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
                 return TRUE;
             }
@@ -4161,13 +4257,23 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                     SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
                     InvalidateRect(hWnd, nullptr, FALSE);
                 }
+            } else if (g_historyWindowStartMin < kDefaultChartWindowStart &&
+                       PointInRect(mx, my, g_chartCardRect) &&
+                       !PointInRect(mx, my, g_chartPrevBtnRect) &&
+                       !PointInRect(mx, my, g_chartNextBtnRect)) {
+                SetCapture(hWnd);
+                g_isDraggingChart = true;
+                g_didDragChart = false;
+                g_chartDragStartX = mx;
+                g_chartDragStartWindow = g_chartWindowStart;
             }
             return 0;
         }
 
         case WM_CAPTURECHANGED:
-            if (g_isDraggingApps) {
+            if (g_isDraggingApps || g_isDraggingChart) {
                 g_isDraggingApps = false;
+                g_isDraggingChart = false;
                 InvalidateRect(hWnd, nullptr, FALSE);
             }
             return 0;
@@ -4203,9 +4309,27 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 }
                 return 0;
             }
+            if (g_isDraggingChart) {
+                float dx = mx - g_chartDragStartX;
+                if (std::fabs(dx) > 4.0f) {
+                    g_didDragChart = true;
+                    SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                    int dayDelta = static_cast<int>(std::lround(-dx / 42.0f));
+                    int nextStart = std::clamp(
+                        g_chartDragStartWindow + dayDelta,
+                        g_historyWindowStartMin, kDefaultChartWindowStart);
+                    if (nextStart != g_chartWindowStart) {
+                        g_chartWindowStart = nextStart;
+                        InvalidateRect(hWnd, nullptr, FALSE);
+                    }
+                }
+                return 0;
+            }
 
             bool oldFolder = g_hoverFolderBtn;
             bool oldToday = g_hoverTodayBtn;
+            bool oldChartPrev = g_hoverChartPrevBtn;
+            bool oldChartNext = g_hoverChartNextBtn;
             bool oldGuideNext = g_hoverGuideNextBtn;
             bool oldGuideSkip = g_hoverGuideSkipBtn;
             int oldBar = g_hoveredBarIndex;
@@ -4216,6 +4340,12 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             g_hoverTodayBtn =
                 (g_selectedDayIndex >= 0 && g_selectedDayIndex < kTodayDayIndex) &&
                 PointInRect(mx, my, g_todayPillRect);
+            bool canSlide =
+                (g_historyWindowStartMin < kDefaultChartWindowStart);
+            g_hoverChartPrevBtn =
+                canSlide && PointInRect(mx, my, g_chartPrevBtnRect);
+            g_hoverChartNextBtn =
+                canSlide && PointInRect(mx, my, g_chartNextBtnRect);
             g_hoverGuideNextBtn =
                 (g_onboardingStep == 1 || g_onboardingStep == 2) &&
                 PointInRect(mx, my, g_guideNextBtnRect);
@@ -4242,6 +4372,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             }
 
             if (oldFolder != g_hoverFolderBtn || oldToday != g_hoverTodayBtn ||
+                oldChartPrev != g_hoverChartPrevBtn ||
+                oldChartNext != g_hoverChartNextBtn ||
                 oldGuideNext != g_hoverGuideNextBtn ||
                 oldGuideSkip != g_hoverGuideSkipBtn ||
                 oldBar != g_hoveredBarIndex || oldRow != g_hoveredAppRow) {
@@ -4254,6 +4386,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             g_mouseTracking = false;
             g_hoverFolderBtn = false;
             g_hoverTodayBtn = false;
+            g_hoverChartPrevBtn = false;
+            g_hoverChartNextBtn = false;
             g_hoverGuideNextBtn = false;
             g_hoverGuideSkipBtn = false;
             g_hoveredBarIndex = -1;
@@ -4263,6 +4397,18 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            POINT pt{static_cast<short>(LOWORD(lParam)),
+                     static_cast<short>(HIWORD(lParam))};
+            ScreenToClient(hWnd, &pt);
+            float mx = static_cast<float>(pt.x) / g_flyoutDpiScale;
+            float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
+            if (g_historyWindowStartMin < kDefaultChartWindowStart &&
+                PointInRect(mx, my, g_chartCardRect)) {
+                if (SlideChartWindow(delta > 0 ? -1 : 1)) {
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                }
+                return 0;
+            }
             auto sortedApps = GetSortedDisplayedApps();
             int maxOffset = (std::max)(
                 0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
@@ -4276,12 +4422,30 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             return 0;
         }
 
+        case WM_MOUSEHWHEEL: {
+            if (g_historyWindowStartMin < kDefaultChartWindowStart) {
+                int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                POINT pt{static_cast<short>(LOWORD(lParam)),
+                         static_cast<short>(HIWORD(lParam))};
+                ScreenToClient(hWnd, &pt);
+                float mx = static_cast<float>(pt.x) / g_flyoutDpiScale;
+                float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
+                if (PointInRect(mx, my, g_chartCardRect) &&
+                    SlideChartWindow(delta > 0 ? 1 : -1)) {
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                }
+            }
+            return 0;
+        }
+
         case WM_LBUTTONUP: {
-            bool wasDragged = g_didDragScroll;
+            bool wasDragged = g_didDragScroll || g_didDragChart;
             g_didDragScroll = false;
-            if (g_isDraggingApps) {
+            g_didDragChart = false;
+            if (g_isDraggingApps || g_isDraggingChart) {
                 ReleaseCapture();
                 g_isDraggingApps = false;
+                g_isDraggingChart = false;
                 InvalidateRect(hWnd, nullptr, FALSE);
             }
             if (wasDragged) {
@@ -4303,6 +4467,16 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                        g_selectedDayIndex < kTodayDayIndex &&
                        PointInRect(mx, my, g_todayPillRect)) {
                 SelectDayBar(kTodayDayIndex);
+            } else if (g_historyWindowStartMin < kDefaultChartWindowStart &&
+                       PointInRect(mx, my, g_chartPrevBtnRect)) {
+                if (SlideChartWindow(-kHistoryWindowDays)) {
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                }
+            } else if (g_historyWindowStartMin < kDefaultChartWindowStart &&
+                       PointInRect(mx, my, g_chartNextBtnRect)) {
+                if (SlideChartWindow(kHistoryWindowDays)) {
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                }
             } else if ((g_onboardingStep == 1 || g_onboardingStep == 2) &&
                        PointInRect(mx, my, g_guideNextBtnRect)) {
                 if (g_onboardingStep == 1) {
