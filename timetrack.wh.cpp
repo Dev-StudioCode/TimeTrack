@@ -4169,6 +4169,7 @@ void LoadModSettings() {
 
     bool oldPin = g_settings.pinToTaskbar;
     IconStyle oldIconStyle = g_settings.iconStyle;
+    int oldTopAppsCount = g_settings.topAppsCount;
     int oldHistoryDays = g_settings.historyDays;
     std::wstring oldTimezone = g_settings.timezone;
 
@@ -4233,6 +4234,15 @@ void LoadModSettings() {
     }
     if (oldIconStyle != g_settings.iconStyle) {
         RefreshLogoAssets();
+    }
+    if (wasLoaded && oldTopAppsCount != g_settings.topAppsCount) {
+        auto sortedApps = GetSortedDisplayedApps();
+        int maxOffset = (std::max)(
+            0, static_cast<int>(sortedApps.size()) - GetMaxVisibleAppRows());
+        g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
+        if (g_flyoutVisible && g_flyoutHwnd) {
+            PositionAndShowFlyout();
+        }
     }
 }
 
