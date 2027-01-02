@@ -388,7 +388,9 @@ constexpr float kHeroCardHeightDip = 114.0f;
 constexpr float kChartCardHeightDip = 118.0f;
 constexpr float kAppRowHeightDip = 40.0f;
 constexpr float kAppRowGapDip = 6.0f;
-constexpr int kMaxVisibleAppRows = 5;
+constexpr int kDefaultVisibleAppRows = 5;
+constexpr int kMinVisibleAppRows = 1;
+constexpr int kMaxAllowedVisibleAppRows = 10;
 constexpr float kOnboardingCardHeightDip = 60.0f;
 
 // ---------------------------------------------------------------------------
@@ -2627,9 +2629,14 @@ std::vector<AppUsageRecord> GetSortedDisplayedApps() {
     return sorted;
 }
 
+int GetMaxVisibleAppRows() {
+    return kDefaultVisibleAppRows;
+}
+
 float ComputeFlyoutHeightDip(size_t appCount) {
     int visibleRows = (std::min)(
-        kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, appCount)));
+        GetMaxVisibleAppRows(),
+        static_cast<int>((std::max)(size_t{1}, appCount)));
     float appsInnerHeight =
         30.0f + visibleRows * kAppRowHeightDip +
         (std::max)(0, visibleRows - 1) * kAppRowGapDip + 4.0f;
@@ -2738,10 +2745,11 @@ void RenderFlyout(HWND hwnd) {
 
     auto sortedApps = GetSortedDisplayedApps();
     int totalApps = static_cast<int>(sortedApps.size());
-    int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
+    int maxVisibleRows = GetMaxVisibleAppRows();
+    int maxOffset = (std::max)(0, totalApps - maxVisibleRows);
     g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
     int visibleRowsPre = (std::min)(
-        kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
+        maxVisibleRows, static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
     if (!sortedApps.empty() && !g_metaResolveTimerActive &&
         HasPendingVisibleAppMetadata(sortedApps, g_appScrollOffset,
                                      visibleRowsPre)) {
@@ -3339,8 +3347,8 @@ void RenderFlyout(HWND hwnd) {
     // 5. Top Apps Today Card
     {
         int visibleRows = (std::min)(
-            kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1},
-                                                            sortedApps.size())));
+            maxVisibleRows, static_cast<int>((std::max)(size_t{1},
+                                                        sortedApps.size())));
         float appsInnerHeight =
             30.0f + visibleRows * kAppRowHeightDip +
             (std::max)(0, visibleRows - 1) * kAppRowGapDip + 4.0f;
@@ -3360,11 +3368,11 @@ void RenderFlyout(HWND hwnd) {
                     pal.textMuted);
 
         WCHAR countBuf[48];
-        if (totalApps > kMaxVisibleAppRows) {
+        if (totalApps > maxVisibleRows) {
             StringCchPrintfW(countBuf, ARRAYSIZE(countBuf),
                              L"%d-%d of %d apps", g_appScrollOffset + 1,
                              (std::min)(totalApps,
-                                        g_appScrollOffset + kMaxVisibleAppRows),
+                                        g_appScrollOffset + maxVisibleRows),
                              totalApps);
         } else {
             StringCchPrintfW(countBuf, ARRAYSIZE(countBuf), L"%d %s",
@@ -3378,7 +3386,7 @@ void RenderFlyout(HWND hwnd) {
 
         float rowLeft = appsCard.left + kCardPadDip;
         float rowRight =
-            appsCard.right - ((totalApps > kMaxVisibleAppRows) ? 18.0f : kCardPadDip);
+            appsCard.right - ((totalApps > maxVisibleRows) ? 18.0f : kCardPadDip);
         float rowY = appsCard.top + kCardPadDip + 28.0f;
         g_appsListRect =
             D2D1_RECT_F{appsCard.left, rowY, appsCard.right,
@@ -3526,7 +3534,7 @@ void RenderFlyout(HWND hwnd) {
                 rowY += kAppRowHeightDip + kAppRowGapDip;
             }
 
-            if (totalApps > kMaxVisibleAppRows) {
+            if (totalApps > maxVisibleRows) {
                 float trackTop = appsCard.top + kCardPadDip + 30.0f;
                 float trackBottom = appsCard.bottom - kCardPadDip - 4.0f;
                 float trackH = (std::max)(24.0f, trackBottom - trackTop);
@@ -3534,10 +3542,10 @@ void RenderFlyout(HWND hwnd) {
                 fillRR(D2D1_RECT_F{trackX, trackTop, trackX + 3.0f,
                                    trackBottom},
                        1.5f, pal.trackBg);
-                float fracVisible = static_cast<float>(kMaxVisibleAppRows) /
+                float fracVisible = static_cast<float>(maxVisibleRows) /
                                     static_cast<float>(totalApps);
                 float thumbH = (std::max)(18.0f, trackH * fracVisible);
-                int maxScroll = (std::max)(1, totalApps - kMaxVisibleAppRows);
+                int maxScroll = (std::max)(1, totalApps - maxVisibleRows);
                 float fracPos = static_cast<float>(g_appScrollOffset) /
                                 static_cast<float>(maxScroll);
                 float thumbTop = trackTop + fracPos * (trackH - thumbH);
@@ -4254,7 +4262,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 if (g_flyoutVisible) {
                     auto sortedApps = GetSortedDisplayedApps();
                     int visibleRows = (std::min)(
-                        kMaxVisibleAppRows,
+                        GetMaxVisibleAppRows(),
                         static_cast<int>(
                             (std::max)(size_t{1}, sortedApps.size())));
                     bool morePending = ResolveNextVisibleAppMetadata(
@@ -4311,7 +4319,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 g_flyoutDpiScale;
             if (PointInRect(mx, my, g_appsListRect)) {
                 auto sortedApps = GetSortedDisplayedApps();
-                if (sortedApps.size() > kMaxVisibleAppRows) {
+                if (static_cast<int>(sortedApps.size()) >
+                    GetMaxVisibleAppRows()) {
                     SetCapture(hWnd);
                     g_isDraggingApps = true;
                     g_didDragScroll = false;
@@ -4361,7 +4370,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 }
                 auto sortedApps = GetSortedDisplayedApps();
                 int maxOffset = (std::max)(
-                    0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
+                    0, static_cast<int>(sortedApps.size()) -
+                           GetMaxVisibleAppRows());
                 int rowDelta = static_cast<int>(
                     std::lround(-dy / (kAppRowHeightDip + kAppRowGapDip)));
                 int nextOffset =
@@ -4479,7 +4489,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             }
             auto sortedApps = GetSortedDisplayedApps();
             int maxOffset = (std::max)(
-                0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
+                0, static_cast<int>(sortedApps.size()) -
+                       GetMaxVisibleAppRows());
             int nextOffset =
                 std::clamp(g_appScrollOffset + (delta < 0 ? 1 : -1), 0,
                            maxOffset);
