@@ -152,6 +152,9 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - Korea Standard Time: 'Seoul, South Korea (UTC+09:00)'
     - AUS Eastern Standard Time: 'Sydney, Australia (AEST / AEDT)'
     - New Zealand Standard Time: 'Auckland, New Zealand (NZST / NZDT)'
+- topAppsCount: 5
+  $name: 'Visible top apps'
+  $description: 'Number of top app rows visible in the dashboard list at once (1 to 10; scroll or drag to view all apps).'
 - historyRange: 5w
   $name: 'History chart range'
   $description: 'Show up to 5 weeks (35 rolling days) of active usage history so you can slide past the last 7 days, or lock the chart to 7 days.'
@@ -416,6 +419,7 @@ struct ModSettings {
     IconStyle iconStyle = IconStyle::White;
     bool showTrayIcon = true;
     bool pinToTaskbar = true;
+    int topAppsCount = kDefaultVisibleAppRows;
     int historyDays = 35;
     std::wstring timezone = L"system";
 };
@@ -2630,7 +2634,8 @@ std::vector<AppUsageRecord> GetSortedDisplayedApps() {
 }
 
 int GetMaxVisibleAppRows() {
-    return kDefaultVisibleAppRows;
+    return std::clamp(g_settings.topAppsCount, kMinVisibleAppRows,
+                      kMaxAllowedVisibleAppRows);
 }
 
 float ComputeFlyoutHeightDip(size_t appCount) {
@@ -4145,6 +4150,14 @@ void LoadModSettings() {
         goalMinutes = 1440;
     }
 
+    int topAppsCount = Wh_GetIntSetting(L"topAppsCount");
+    if (topAppsCount <= 0) {
+        topAppsCount = kDefaultVisibleAppRows;
+    } else {
+        topAppsCount = std::clamp(topAppsCount, kMinVisibleAppRows,
+                                  kMaxAllowedVisibleAppRows);
+    }
+
     ThemeMode themeMode = ThemeMode::Auto;
     WindhawkUtils::StringSetting themeSetting =
         WindhawkUtils::StringSetting::make(L"themeMode");
@@ -4189,6 +4202,7 @@ void LoadModSettings() {
     g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+    g_settings.topAppsCount = topAppsCount;
     g_settings.historyDays = historyDays;
     g_settings.timezone = newTimezone;
     if (!wasLoaded ||
