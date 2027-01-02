@@ -2655,6 +2655,68 @@ void UpdateFlyoutDwmChrome(HWND hwnd, const ThemePalette& pal) {
                           sizeof(pal.dwmBorder));
 }
 
+struct RingSegment {
+    float fraction;
+    D2D1_COLOR_F color;
+};
+
+std::vector<RingSegment> BuildFocusRingSegments(
+    const std::vector<AppUsageRecord>& sortedApps,
+    uint32_t totalSec,
+    float ringSpan,
+    const ThemePalette& pal) {
+    std::vector<RingSegment> segs;
+    if (totalSec == 0 || sortedApps.empty() || ringSpan <= 0.005f) {
+        return segs;
+    }
+    uint32_t denom = (std::max)(1U, totalSec);
+    size_t topTake = (std::min)(size_t{3}, sortedApps.size());
+    uint32_t shownSum = 0;
+    for (size_t s = 0; s < topTake; ++s) {
+        float appShare =
+            static_cast<float>(sortedApps[s].activeSeconds) /
+            static_cast<float>(denom);
+        if (appShare > 0.02f) {
+            shownSum += sortedApps[s].activeSeconds;
+            D2D1_COLOR_F col =
+                (s == 0)
+                    ? (pal.isDark ? pal.accentLime : pal.accentForest)
+                    : ((s == 1) ? pal.accentPrimary : AppRankColor(2, pal));
+            segs.push_back({appShare * ringSpan, col});
+        }
+    }
+    if (denom > shownSum) {
+        float remShare =
+            static_cast<float>(denom - shownSum) / static_cast<float>(denom);
+        if (remShare > 0.02f) {
+            segs.push_back({remShare * ringSpan, pal.barMuted});
+        }
+    }
+    return segs;
+}
+
+void DrawSegmentedRing(ID2D1RenderTarget* rt,
+                       D2D1_POINT_2F center,
+                       float radius,
+                       float strokeWidth,
+                       float ringSpan,
+                       const std::vector<RingSegment>& segs,
+                       D2D1_COLOR_F fallbackColor) {
+    if (segs.size() <= 1) {
+        D2D1_COLOR_F col = segs.empty() ? fallbackColor : segs[0].color;
+        DrawArcRing(rt, center, radius, strokeWidth, ringSpan, col);
+        return;
+    }
+    float curStart = 0.0f;
+    for (const auto& seg : segs) {
+        float gap = (std::min)(0.015f, seg.fraction * 0.25f);
+        float span = (std::max)(0.004f, seg.fraction - gap);
+        DrawArcSegment(rt, center, radius, strokeWidth, curStart, span,
+                       seg.color, false);
+        curStart += seg.fraction;
+    }
+}
+
 void RenderFlyout(HWND hwnd) {
     if (!EnsureGraphicsFactories()) {
         return;
@@ -2935,46 +2997,11 @@ void RenderFlyout(HWND hwnd) {
             ringText = appBuf;
 
             if (totalSec > 0 && !sortedApps.empty()) {
-                uint32_t denom = (std::max)(1U, totalSec);
-                std::vector<std::pair<float, D2D1_COLOR_F>> segs;
-                size_t topTake = (std::min)(size_t{3}, sortedApps.size());
-                uint32_t topSum = 0;
-                for (size_t s = 0; s < topTake; ++s) {
-                    float frac =
-                        static_cast<float>(sortedApps[s].activeSeconds) /
-                        static_cast<float>(denom);
-                    topSum += sortedApps[s].activeSeconds;
-                    D2D1_COLOR_F col =
-                        (s == 0)
-                            ? (pal.isDark ? pal.accentLime : pal.accentForest)
-                            : ((s == 1) ? pal.accentPrimary
-                                        : AppRankColor(2, pal));
-                    if (frac > 0.02f) {
-                        segs.push_back({frac, col});
-                    }
-                }
-                if (denom > topSum) {
-                    float rem = static_cast<float>(denom - topSum) /
-                                static_cast<float>(denom);
-                    if (rem > 0.02f) {
-                        segs.push_back({rem, pal.barMuted});
-                    }
-                }
-                if (segs.size() <= 1) {
-                    DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
-                                1.0f,
-                                pal.isDark ? pal.accentLime
-                                           : pal.accentPrimary);
-                } else {
-                    float gap = 0.015f;
-                    float curStart = 0.0f;
-                    for (const auto& seg : segs) {
-                        float span = (std::max)(0.01f, seg.first - gap);
-                        DrawArcSegment(g_renderTarget, ringCenter, ringRadius,
-                                       7.0f, curStart, span, seg.second, false);
-                        curStart += seg.first;
-                    }
-                }
+                auto segs =
+                    BuildFocusRingSegments(sortedApps, totalSec, 1.0f, pal);
+                DrawSegmentedRing(
+                    g_renderTarget, ringCenter, ringRadius, 7.0f, 1.0f, segs,
+                    pal.isDark ? pal.accentLime : pal.accentPrimary);
             }
         }
         DrawTextBox(
