@@ -2988,8 +2988,11 @@ void RenderFlyout(HWND hwnd) {
             WCHAR pctBuf[16];
             StringCchPrintfW(pctBuf, ARRAYSIZE(pctBuf), L"%u%%", pct);
             ringText = pctBuf;
-            DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
-                        (std::min)(1.0f, progress), ringColor);
+            float ringSpan = (std::min)(1.0f, progress);
+            auto segs =
+                BuildFocusRingSegments(sortedApps, totalSec, ringSpan, pal);
+            DrawSegmentedRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
+                              ringSpan, segs, ringColor);
         } else {
             WCHAR appBuf[16];
             StringCchPrintfW(appBuf, ARRAYSIZE(appBuf), L"%zu",
