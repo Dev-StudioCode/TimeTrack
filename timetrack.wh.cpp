@@ -29,8 +29,8 @@ to yesterday, and which apps pull the most focus.
   Jade`) or Light (`Sage Pearl`) so it blends cleanly into translucent and
   minimal taskbar setups.
 * **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
-  glance with zero nagging, or set a daily target in Settings for subtle goal
-  pacing.
+  glance with zero nagging, or set a daily target in Settings where the goal
+  progress arc also splits cleanly across your top used apps.
 * **5-Week Sliding Activity Trends:** View the last 7 days or slide across
   up to 5 weeks (35 rolling days) of active history via the `<` / `>` arrows,
   horizontal drag, trackpad swipe, or mouse wheel, and click any day bar to
@@ -57,6 +57,7 @@ to yesterday, and which apps pull the most focus.
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
 | **Timezone** | `System` | Time zone used for midnight rollover, history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
+| **Visible top apps** | `5` | Number of top app rows visible in the dashboard list at once (`1-10`; scroll or drag to view all apps). |
 | **History chart range** | `5 weeks / 35 days` | Show up to 5 weeks (35 rolling days) of active usage history with left/right sliding, or lock the chart to 7 days. |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
